@@ -1,6 +1,6 @@
 # osprey: flavor=python
 """@osprey/pydantic-ai's suite: values the real pydantic-ai 2.46.0 produced over
-an httpx mock transport (scripts/oracles/pydantic_ai.py), compared against the
+an httpx mock transport (src/osprey/packages/pydantic_ai/oracle/pydantic_ai.cpython), compared against the
 port through @osprey/testing. Covers the Chat Completions request body for
 eight scenarios, response parsing, `ModelResponse.text`, tool-call argument
 helpers, retry prompts, the message wire form both ways, TestModel's
@@ -439,7 +439,7 @@ def settings_cases():
 # Providers, profiles and the unified `thinking` setting: expected values read from
 # upstream's providers/moonshotai.py, providers/zai.py, profiles/moonshotai.py,
 # profiles/zai.py, models/zai.py, providers/deepseek.py and the thinking handling in
-# models/openai.py and models/__init__.py (2.46.0), per docs/plans/0052-agent-providers-settings.md.
+# models/openai.py and models/__init__.py (2.46.0), per docs/plans/0052-agent.md.
 
 THINKING_VALUES = ["absent", "true", "false", "minimal", "low", "medium", "high", "xhigh"]
 """The unified `thinking` permutations, in THINKING_TABLE column order."""

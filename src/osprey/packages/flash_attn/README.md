@@ -4,7 +4,7 @@ A port of the [flash-attention](https://github.com/Dao-AILab/flash-attention) al
 compared against flash-attn 2.1+ semantics. The real flash-attn package needs CUDA, so the
 oracle is `torch.nn.functional.scaled_dot_product_attention` in float64 plus explicit math
 for the window/causal mask, ALiBi bias, GQA head mapping and the log-sum-exp
-(`scripts/oracles/flash_attn.py`); this is documented as a divergence from a CUDA oracle.
+(`src/osprey/packages/flash_attn/oracle/flash_attn.cpython`); this is documented as a divergence from a CUDA oracle.
 
 The port reimplements `flash_attn_func` and `flash_attn_varlen_func` as FlashAttention's
 online-softmax tiled pass: the key range is tiled into 32-key blocks, and each output element
@@ -16,6 +16,16 @@ them. `dropout_p` is fixed at 0 and arithmetic is binary64 throughout.
 A naive reference attention (`Naive.naive_attention`) ships in the same package so the suite
 proves the flash path against an independent implementation of the same conventions; the
 original package ships no Python reference, so this is a port addition for testing.
+
+## Origin, license and thanks
+
+**Original project:** [FlashAttention](https://github.com/Dao-AILab/flash-attention).
+
+**How it was ported.** Osprey's Python flavor reads like Python, so this port keeps FlashAttention's module, function and argument names wherever it can, and its tests compare results with FlashAttention running under CPython. That keeps it closer to the original than a port to a different-looking language usually is. It is still a reimplementation: the code is written for Osprey's types, effects and runtime, and FlashAttention is not bundled, linked or needed at run time.
+
+**License.** FlashAttention is BSD-3-Clause licensed. This package is MIT, Copyright NIMBLESITE PTY LTD, Australia; that grant covers Osprey's own code and does not relicense anything of FlashAttention's. [NOTICE.md](NOTICE.md) lists any third-party material the package carries and the terms that come with it.
+
+**Thanks** to Tri Dao and the flash-attention contributors for [FlashAttention](https://github.com/Dao-AILab/flash-attention). Naming FlashAttention credits it; it does not imply that its maintainers endorse this port.
 
 ## API map
 
@@ -53,7 +63,7 @@ original package ships no Python reference, so this is a port addition for testi
 ## Running the suite
 
 ```sh
-osprey packages/flash_attn/tests --run --quiet          # default memory backend
-osprey packages/flash_attn/tests --run --quiet --memory=gc
-OSPREY_ARC_DEBUG=1 osprey packages/flash_attn/tests --run --quiet --memory=arc
+osprey src/osprey/packages/flash_attn/tests --run --quiet          # default memory backend
+osprey src/osprey/packages/flash_attn/tests --run --quiet --memory=gc
+OSPREY_ARC_DEBUG=1 osprey src/osprey/packages/flash_attn/tests --run --quiet --memory=arc
 ```

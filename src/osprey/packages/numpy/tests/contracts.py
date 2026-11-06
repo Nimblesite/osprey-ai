@@ -2,7 +2,7 @@
 # osprey: namespace=numpy_tests
 # osprey: module=Contracts
 """Public helper contracts and errors recorded by the CPython oracle."""
-from numpy import Array, Errors, Layout, Linalg, Math, Storage
+from numpy import Array, Errors, Host, Layout, Linalg, Math, Storage
 from numpy_expected import Expected
 from numpy_tests import Support as S
 from testing import Check
@@ -61,6 +61,63 @@ def malformed_product():
             return "missing error"
 
 
+def failed_index_allocation():
+    """A real invalid build must leave the checked region before a list exists."""
+    match Errors.checked_values(lambda: Storage.lower(Storage.built(perform(Storage.Buffer.build(-1, lambda i: toFloat(i)))))):
+        case Error(message=message):
+            return message
+        case Success():
+            return "missing allocation error"
+
+
+def failed_reduction():
+    match Errors.checked_float(lambda: Storage.reduced(Error(message="reduction failed"))):
+        case Error(message=message):
+            return message
+        case Success():
+            return "missing reduction error"
+
+
+@static_handler(Storage.Buffer[list[float]])
+class unavailable_readback:
+    """A boundary that refuses the read; no caller may receive fabricated data."""
+    def build(n, f):
+        return Host.on_host(lambda: perform(Storage.Buffer.build(n, f)))
+
+    def get(b, i):
+        return Host.on_host(lambda: perform(Storage.Buffer.get(b, i)))
+
+    def length(b):
+        return Host.on_host(lambda: perform(Storage.Buffer.length(b)))
+
+    def zip_with(a, b, f):
+        return Host.on_host(lambda: perform(Storage.Buffer.zip_with(a, b, f)))
+
+    def reduce(b, seed, f):
+        return Host.on_host(lambda: perform(Storage.Buffer.reduce(b, seed, f)))
+
+    def mat_mul(a, b, rows, inner, cols):
+        return Host.on_host(lambda: perform(Storage.Buffer.mat_mul(a, b, rows, inner, cols)))
+
+    def from_list(xs):
+        return Host.on_host(lambda: perform(Storage.Buffer.from_list(xs)))
+
+    def device():
+        return Host.on_host(lambda: perform(Storage.Buffer.device()))
+
+    def to_list(_buffer):
+        return Error(message="injected readback failure")
+
+def failed_readback():
+    with Host.on_host:
+        with unavailable_readback:
+            match Errors.checked_values(lambda: Storage.lower([1.0])):
+                case Error(message=message):
+                    return message
+                case Success():
+                    return "missing readback error"
+
+
 def unit_checked():
     match Errors.checked(lambda: None):
         case Success():
@@ -79,6 +136,8 @@ def error_cases(b):
         Check.equal(f"errors.require.{b}", caught_failure(lambda: Errors.require(False, "required")), "required"),
         Check.truth(f"errors.checked.{b}", unit_checked(), "unit work succeeds"),
         Check.equal(f"errors.product_lengths.{b}", malformed_product(), Errors.product_lengths("left", 3, 4)),
+        Check.equal(f"errors.buffer_build.{b}", failed_index_allocation(), "gpu: buffer allocation: a negative element count" if b == "gpu" else "Storage.Buffer.build: a negative element count"),
+        Check.equal(f"errors.buffer_readback.{b}", failed_readback(), "injected readback failure"),
     ])
 
 
@@ -128,12 +187,18 @@ def math_cases():
 
 def storage_cases():
     buffer = Storage.lift([1.0, 2.0])
-    built = perform(Storage.Buffer.build(2, lambda i: toFloat(i + 1)))
+    built = Storage.built(perform(Storage.Buffer.build(2, lambda i: toFloat(i + 1))))
+    zipped = Storage.built(perform(Storage.Buffer.zip_with(buffer, built, Storage.add_f)))
+    ragged = Storage.built(perform(Storage.Buffer.zip_with(buffer, Storage.lift([10.0]), Storage.add_f)))
     return [
         Check.close_all("storage.lower", Storage.lower(buffer), [1.0, 2.0], S.TIGHT, S.ATOL),
         Check.close_all("storage.Buffer.build", Storage.lower(built), [1.0, 2.0], S.TIGHT, S.ATOL),
+        Check.close_all("storage.Buffer.zip_with", Storage.lower(zipped), [2.0, 4.0], S.TIGHT, S.ATOL),
+        Check.close_all("storage.Buffer.zip_with.ragged", Storage.lower(ragged), [11.0], S.TIGHT, S.ATOL),
         Check.equal("storage.length_of", Storage.length_of(buffer), 2),
         Check.equal("storage.at", Storage.at(buffer, 1), 2.0),
+        Check.equal("storage.reduced.value", Storage.reduced(perform(Storage.Buffer.reduce(buffer, 5.0, Storage.add_f))), 8.0),
+        Check.equal("storage.reduced.error", failed_reduction(), "reduction failed"),
         Check.equal("storage.add_f", Storage.add_f(2.0, 3.0), 5.0),
         Check.equal("storage.mul_f", Storage.mul_f(2.0, 3.0), 6.0),
         Check.equal("storage.max_f", Storage.max_f(-2.0, -3.0), -2.0),

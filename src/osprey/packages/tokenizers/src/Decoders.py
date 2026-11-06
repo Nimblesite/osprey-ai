@@ -7,8 +7,12 @@ returns the list of strings a Decoder::decode_chain produces; the Tokenizer
 joins that list with the empty separator, matching Decoder::decode.
 """
 
+from tokenizers.PreTokenizers import bytelevel_raw
+from tokenizers.Unicode import cps_text
+
 __all__ = [
     "wordpiece_decode", "metaspace_decode_chain", "byte_fallback_decode_chain",
+    "utf8_decode", "bytelevel_decode",
 ]
 
 
@@ -132,15 +136,21 @@ def flush_bytes(buf, acc):
 
 
 def seq_len(b):
+    """How many bytes the sequence starting with lead byte b takes, or -1.
+
+    0xC0 and 0xC1 only ever start an overlong form and 0xF5..0xFF exceed U+10FFFF,
+    so they are rejected here; the second-byte bounds that exclude the remaining
+    overlongs and the surrogates live in `second_ok`.
+    """
     if b < 128:
         return 1
     elif b <= 191:
         return -1
     elif b <= 223:
-        return 2
+        return 2 if b >= 194 else -1
     elif b <= 239:
         return 3
-    elif b <= 247:
+    elif b <= 244:
         return 4
     else:
         return -1
@@ -158,15 +168,142 @@ def in_cont(b):
     return b >= 128 and b <= 191
 
 
-def utf8_decode(bytes, i, acc) -> Result[str, str]:
-    """Decode a byte list as UTF-8, Error on any malformed sequence."""
-    if i >= len(bytes):
-        return Success(value=acc)
+def second_ok(lead, second):
+    """RFC 3629's bounds on the byte after the lead: they exclude the overlong
+    forms of E0, F0 and above and the surrogate range of ED."""
+    if lead == 224:
+        return second >= 160 and second <= 191
+    elif lead == 237:
+        return second >= 128 and second <= 159
+    elif lead == 240:
+        return second >= 144 and second <= 191
+    elif lead == 244:
+        return second >= 128 and second <= 143
     else:
-        b = unwrap_or(listGet(bytes, i), 0)
-        n = seq_len(b)
-        if n < 1 or i + n > len(bytes) or not cont_ok(bytes, i, n):
-            return Error(message="bad utf8")
-        else:
-            cp = fold(range(1, n), lead_bits(b, n), lambda code, k: code * 64 + unwrap_or(listGet(bytes, i + k), 128) - 128)
-            return utf8_decode(bytes, i + n, acc + unwrap_or(fromCodePoint(cp), "?"))
+        return True
+
+
+class Walk:
+    """A left-to-right UTF-8 read: where the next sequence starts, the code points
+    so far and the index of the first bad sequence (-1 while there is none)."""
+    next: int
+    cps: list[int]
+    bad: int
+
+
+def utf8_decode(bytes, i, acc) -> Result[str, str]:
+    """bytes[i:] decoded as UTF-8 and appended to acc, Error on a malformed sequence.
+
+    A fold, not a recursion: one frame per code point overflows the stack on the
+    long text the byte-level decoder feeds it (safetensors' port had the same bug).
+    """
+    walk = fold(range(i, len(bytes)), Walk(next=i, cps=[], bad=-1), lambda st, k: utf8_step(bytes, st, k))
+    if walk.bad >= 0:
+        return Error(message="bad utf8 at byte " + toString(walk.bad))
+    else:
+        return Success(value=acc + cps_text(walk.cps))
+
+
+def utf8_step(bytes, st, k):
+    """Read the sequence at byte k when one starts there; skip continuation bytes."""
+    if st.bad >= 0 or k < st.next:
+        return st
+    else:
+        return utf8_sequence(bytes, st, k)
+
+
+def utf8_sequence(bytes, st, k):
+    lead = unwrap_or(listGet(bytes, k), 0)
+    width = seq_len(lead)
+    if width < 1 or k + width > len(bytes) or not cont_ok(bytes, k, width) or not second_ok(lead, unwrap_or(listGet(bytes, k + 1), 0)):
+        return Walk(next=st.next, cps=st.cps, bad=k)
+    else:
+        return Walk(next=k + width, cps=listAppend(st.cps, code_point(bytes, k, lead, width)), bad=-1)
+
+
+def code_point(bytes, i, lead, n):
+    """The code point a checked n-byte sequence from byte i spells."""
+    return fold(range(1, n), lead_bits(lead, n), lambda code, k: code * 64 + unwrap_or(listGet(bytes, i + k), 128) - 128)
+
+
+# ---------------------------------------------------------------------------
+# ByteLevel: the symbols back to bytes, then one lossy UTF-8 read
+# ---------------------------------------------------------------------------
+
+class Lossy:
+    """A lossy read: where the next sequence starts and the code points so far."""
+    next: int
+    cps: list[int]
+
+
+def bytelevel_decode(tokens) -> Result[str, str]:
+    """The ByteLevel decoder: every token's symbols back to bytes, then one UTF-8
+    read of the whole run, so a character split across two tokens survives.
+
+    Ill-formed input is not an error here: it becomes U+FFFD per maximal subpart,
+    which is what the reference's `from_utf8_lossy` and CPython's `replace` do.
+    """
+    match bytelevel_raw(join(tokens, "")):
+        case Success(value=octets):
+            return Success(value=cps_text(lossy_cps(octets)))
+        case Error(message=message):
+            return Error(message=message)
+
+
+def lossy_cps(octets):
+    """The code points a byte list spells, with U+FFFD for each ill-formed part."""
+    return fold(range(len(octets)), Lossy(next=0, cps=[]), lambda acc, i: lossy_step(octets, acc, i)).cps
+
+
+def lossy_step(octets, acc, i):
+    if i < acc.next:
+        return acc
+    else:
+        return lossy_at(octets, acc, i)
+
+
+def lossy_at(octets, acc, i):
+    lead = unwrap_or(listGet(octets, i), 0)
+    width = seq_len(lead)
+    if width < 1:
+        return Lossy(next=i + 1, cps=listAppend(acc.cps, 65533))
+    else:
+        return lossy_sequence(octets, acc, i, lead, width)
+
+
+def lossy_sequence(octets, acc, i, lead, width):
+    """A complete sequence decodes; a shorter one is its maximal subpart."""
+    taken = valid_prefix(octets, i, lead, width)
+    if taken == width:
+        return Lossy(next=i + width, cps=listAppend(acc.cps, code_point(octets, i, lead, width)))
+    else:
+        return Lossy(next=i + taken, cps=listAppend(acc.cps, 65533))
+
+
+class Prefix:
+    """How much of a sequence is well formed, and whether the read has stopped."""
+    taken: int
+    done: bool
+
+
+def valid_prefix(octets, i, lead, width):
+    """One plus the valid continuation bytes after the lead, stopping at the first
+    that is not allowed there."""
+    return fold(range(1, width), Prefix(taken=1, done=False), lambda acc, k: prefix_step(octets, acc, i, lead, k)).taken
+
+
+def prefix_step(octets, acc, i, lead, k):
+    if acc.done:
+        return acc
+    elif continuation_ok(lead, unwrap_or(listGet(octets, i + k), 0), k):
+        return Prefix(taken=acc.taken + 1, done=False)
+    else:
+        return Prefix(taken=acc.taken, done=True)
+
+
+def continuation_ok(lead, b, k):
+    """Whether a continuation byte may follow the lead at offset k."""
+    if k == 1:
+        return in_cont(b) and second_ok(lead, b)
+    else:
+        return in_cont(b)

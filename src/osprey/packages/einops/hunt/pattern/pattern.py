@@ -4,7 +4,7 @@ pattern line from stdin. `Parsing.parse` and `Recipe.prepare`/`reconstruct`
 run on the raw bytes, so KLEE explores every identifier, anonymous length,
 composition, ellipsis and error path the parser has.
 
-NOTE: blocked — `packages/einops/src/parsing.py` + `recipe.py` do not compile
+NOTE: blocked — `src/osprey/packages/einops/src/parsing.py` + `recipe.py` do not compile
 together today ("cannot call non-function `int`", no line number); see the
 PiHunt report. This driver is the intended harness once the type error is fixed.
 """

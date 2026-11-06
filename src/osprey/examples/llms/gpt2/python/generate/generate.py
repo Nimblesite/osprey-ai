@@ -1,8 +1,8 @@
 # osprey: flavor=python
 """Greedy text generation with the trained GPT-2 model, in the Python flavor.
 
-`make -C apps gpt2 FLAVOR=python PROMPT="..."` downloads the published weights into
-examples/gpt2/weights and runs this project. Three lines of stdin: the prompt,
+`make -C src/toolchain/targets gpt2 FLAVOR=python PROMPT="..."` downloads the published weights into
+src/osprey/examples/llms/gpt2/weights and runs this project. Three lines of stdin: the prompt,
 the number of tokens to generate (default 20), and the interpretation to run
 the model under: `gpu` for the GPU surface (its products on the device
 `OSPREY_GPU` selects) or `lists` for plain host lists. The model lives in
@@ -13,7 +13,7 @@ qkv rows, so a token costs one position rather than the whole sequence.
 """
 from gpt2 import Backends, Model, Tokenizer
 from gpt2.Backends import Tensor
-from gpt2.Model import at, max_f, WIDTH, VOCAB_SIZE, LAYER_COUNT, END_OF_TEXT
+from gpt2.Model import at, WIDTH, VOCAB_SIZE, LAYER_COUNT, END_OF_TEXT
 
 DEFAULT_PROMPT = "The capital of France is"
 DEFAULT_TOKENS = 20
@@ -24,13 +24,13 @@ def next_token(w, last):
     the tied output projection of its normalised state, then the first index
     holding its peak; END_OF_TEXT when none does."""
     logits = Model.product(Model.layer_norm(last, 1, w.lnf_g, w.lnf_b), w.wte_t, 1, WIDTH, VOCAB_SIZE)
-    found = perform(Tensor.index_of(logits, perform(Tensor.reduce(logits, at(logits, 0), max_f))))
+    found = Model.index_of(logits, Model.peak(logits))
     return found if found < VOCAB_SIZE else END_OF_TEXT
 
 
 def last_row(x, t):
     """Row t - 1 of x [t, width]."""
-    return perform(Tensor.build(WIDTH, lambda c: at(x, (t - 1) * WIDTH + c)))
+    return Model.or_stop(perform(Tensor.build(WIDTH, lambda c: at(x, (t - 1) * WIDTH + c))), Model.empty)
 
 
 def generate(w, ids, caches, pending, remaining):

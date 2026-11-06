@@ -2,11 +2,11 @@
 
 Run OpenAI's 124M-parameter GPT-2 in Osprey's **Python flavor**: familiar `def`, `lambda` and f-strings, compiled to native code, with one model running on CPU or GPU. Algebraic effects let the caller choose where the arithmetic runs; inferred types and compiler-checked handlers keep that choice out of the transformer.
 
-**Keep Python in your workflow.** Osprey also supports [calling native Osprey functions from Python and Python libraries from Osprey](../../docs/specs/platforms/0042-PythonInterop.md). You can retain Python tooling while moving computation into a compiled language with GPU kernels. The Python flavor is Osprey source, marked `# osprey: flavor=python`; ordinary Python packages are reached through the explicit interop bridge. Osprey is actively evolving, and shared tensor storage across that bridge remains planned.
+**Keep Python in your workflow.** Osprey also supports [calling native Osprey functions from Python and Python libraries from Osprey](../../../../../docs/specs/platforms/0042-PythonInterop.md). You can retain Python tooling while moving computation into a compiled language with GPU kernels. The Python flavor is Osprey source, marked `# osprey: flavor=python`; it calls no CPython; the bridge is only for Python packages Osprey hasn't ported. Osprey is actively evolving, and shared tensor storage across that bridge remains planned.
 
 This example loads [Hugging Face's published weights](https://huggingface.co/openai-community/gpt2) directly from `model.safetensors`, rebuilds the byte-level BPE tokenizer from `merges.txt`, and implements the transformer, KV-cached generation and greedy sampling in Osprey. No retraining or checkpoint conversion is needed.
 
-- **Start with Python flavor:** [`python/`](python/README.md) contains the model, tokenizer, sampler and both device handlers as `.py` modules. The [flavor guide](https://www.ospreylang.dev/docs/python-flavor/) covers the supported Python constructs and Osprey additions.
+- **Start with Python flavor:** [`python/`](python/) contains the model, tokenizer, sampler and both device handlers as `.py` modules. The [flavor guide](https://www.ospreylang.dev/docs/python/flavor/) covers the supported Python constructs and Osprey additions.
 - **Explore Default flavor:** [`model/`](model), [`generate/`](generate) and [`train/`](train) include generation and a training step. Training is currently Default-only.
 - **Compare with Python:** [`reference.py`](reference.py) is an independent implementation run by CPython. The Default and Python-flavor generators print identical bytes for the same prompt on each tested backend.
 
@@ -26,14 +26,14 @@ The caller installs one handler around the computation; device placement never e
 ## Run it
 
 ```
-make -C apps gpt2 FLAVOR=python PROMPT="The capital of France is" TOKENS=20 BACKEND=gpu
-make -C apps gpt2 FLAVOR=python PROMPT="The capital of France is" TOKENS=20 BACKEND=lists
-make -C apps gpt2 PROMPT="The capital of France is" TOKENS=20 BACKEND=gpu
-make -C apps gpt2-train PROMPT="The capital of France is" BACKEND=gpu
-make -C apps gpt2-train PROMPT="The capital of France is" BACKEND=lists
+make -C src/toolchain/targets gpt2 FLAVOR=python PROMPT="The capital of France is" TOKENS=20 BACKEND=gpu
+make -C src/toolchain/targets gpt2 FLAVOR=python PROMPT="The capital of France is" TOKENS=20 BACKEND=lists
+make -C src/toolchain/targets gpt2 PROMPT="The capital of France is" TOKENS=20 BACKEND=gpu
+make -C src/toolchain/targets gpt2-train PROMPT="The capital of France is" BACKEND=gpu
+make -C src/toolchain/targets gpt2-train PROMPT="The capital of France is" BACKEND=lists
 ```
 
-Run these commands from the repository root. The first run downloads about 550 MB into `examples/gpt2/weights/`, ignored by git. `BACKEND` defaults to `gpu`; `GPU=auto` selects the adapter. Generation prints the device, token IDs and continuation:
+Run these commands from the repository root. The first run downloads about 550 MB into `src/osprey/examples/llms/gpt2/weights/`, ignored by git. `BACKEND` defaults to `gpu`; `GPU=auto` selects the adapter. Generation prints the device, token IDs and continuation:
 
 ```
 gpt2 (124M) on host — 50000 merges, 50257 vocabulary rows, 12 layers
@@ -45,7 +45,7 @@ The capital of France is the capital of the French Republic, and the capital of 
 
 This banner uses `GPU=host`; a GPU run names its adapter, such as `metal:0 (Apple M4 Max)`, and `BACKEND=lists` names `lists`.
 
-`make -C apps gpt2-train` computes next-token cross-entropy, gradients through all twelve blocks, one SGD update, then the loss again. It prints 148 gradient-tensor sums in checkpoint order, accumulating vector elements and matrix rows sequentially:
+`make -C src/toolchain/targets gpt2-train` computes next-token cross-entropy, gradients through all twelve blocks, one SGD update, then the loss again. It prints 148 gradient-tensor sums in checkpoint order, accumulating vector elements and matrix rows sequentially:
 
 ```
 gpt2 (124M) on host — one training step over 5 tokens, learning rate 0.0001
@@ -62,7 +62,7 @@ loss after one step 3.8539085307403895
 
 | Path | What it is |
 | --- | --- |
-| [`python/`](python/README.md) | Python-flavor generation: effect, handlers, tokenizer, loader, model and sampler |
+| [`python/`](python/) | Python-flavor generation: effect, handlers, tokenizer, loader, model and sampler |
 | `model/backends.osp` | `Tensor<B>` effect, arithmetic policy `strictly` and handler selector `under` |
 | `model/cpu.osp`, `model/gpu.osp` | CPU-list and Metal/OpenCL-buffer handlers |
 | `model/tokenizer.osp` | Byte-level BPE tokenizer from `merges.txt` |
@@ -70,7 +70,7 @@ loss after one step 3.8539085307403895
 | `generate/`, `train/` | Default-flavor generation and training entry points |
 | `reference.py` | Independent CPython oracle for forward and backward passes |
 
-Each Default program is a [project](../../docs/specs/language/0025-ModulesAndNamespaces.md) with `model/` as a second source root. `osprey examples/gpt2/generate --run` runs the project; Makefile targets add `--memory=arc`.
+Each Default program is a [project](../../../../../docs/specs/language/0025-ModulesAndNamespaces.md) with `model/` as a second source root. `osprey src/osprey/examples/llms/gpt2/generate --run` runs the project; Makefile targets add `--memory=arc`.
 
 ## One model, two handlers
 
@@ -92,7 +92,7 @@ The Default entry point installs the selected handler around the whole run:
 Backends::under(input(), fn() => run(prompt, count))
 ```
 
-Each branch is compiled with its handler specialised into the model. [One model, two backends](../../website/src/docs/one-model-two-backends.md) explains the effect and what the compiler proves.
+Each branch is compiled with its handler specialised into the model. [Run the same model on CPU or GPU](../../../../toolchain/website/src/docs/cpu-or-gpu.md) explains the effect and what the compiler proves.
 
 ## Working alongside Python
 
@@ -101,31 +101,31 @@ Python interoperability is separate from the Python flavor. With the repository'
 ```python
 import osprey
 
-native = osprey.build("examples/python/interop.py")
+native = osprey.build("src/osprey/examples/python/interop.py")
 print(native.greeting("Python"))  # hi Python
 ```
 
-The [runnable interop example](../python/interop.py) also calls Python from Osprey. The bridge supports scalar calls, explicit exception results and opaque handles to Python objects, including library-owned tensors. This lets Python retain its libraries while Osprey supplies checked native functions. It does not expose GPT-2's generic tensor functions as Python exports or turn Python tensor storage into an Osprey GPU buffer; see the [interop contract](../../docs/specs/platforms/0042-PythonInterop.md).
+The [runnable interop example](../../python/interop.py) also calls Python from Osprey. The bridge supports scalar calls, explicit exception results and opaque handles to Python objects, including library-owned tensors. This lets Python retain its libraries while Osprey supplies checked native functions. It does not expose GPT-2's generic tensor functions as Python exports or turn Python tensor storage into an Osprey GPU buffer; see the [interop contract](../../../../../docs/specs/platforms/0042-PythonInterop.md).
 
 ## What runs where
 
 `BACKEND=gpu` installs `onGpu`; `GPU=auto` selects Metal on macOS or an OpenCL GPU elsewhere. `GPU=metal` and `GPU=opencl` request an adapter explicitly; `GPU=host` runs those same kernels and matrix products on the CPU. `BACKEND=lists` uses host lists regardless of `GPU`. Both flavors follow this split: the list handler never touches the GPU surface, and the device handler executes every model kernel and product on the selected GPU, without CUDA. Adapter failures abort with an error.
 
 ```sh
-make -C apps gpt2 GPU=host      # every kernel and product on the CPU
-make -C apps gpt2 GPU=metal     # every kernel and product on the Apple GPU
-make -C apps gpt2 BACKEND=lists # host lists, CPU only
+make -C src/toolchain/targets gpt2 GPU=host      # every kernel and product on the CPU
+make -C src/toolchain/targets gpt2 GPU=metal     # every kernel and product on the Apple GPU
+make -C src/toolchain/targets gpt2 BACKEND=lists # host lists, CPU only
 ```
 
 To run the compiler interactively from the repository root:
 
 ```sh
-OSPREY_GPU=auto osprey examples/gpt2/generate --run --memory=arc
+OSPREY_GPU=auto osprey src/osprey/examples/llms/gpt2/generate --run --memory=arc
 ```
 
 Enter the prompt, token count and backend (`gpu` or `lists`) on three lines. Set `OSPREY_GPU_TRACE=1` for completed-dispatch reports.
 
-On a selected device, embeddings, LayerNorm, attention, softmax, GELU, residuals, reductions, token selection, training loss and all matrix products execute there ([device contract](../../docs/specs/runtime/0034-GPUComputation.md#device-backends--gpu-backend-device)). Both adapters use software binary64 arithmetic with the host's accumulation order. Tokenization, buffer construction/loading and readbacks stay on the host. Buffers are [device-resident](../../docs/specs/runtime/0034-GPUComputation.md#device-resident-buffers--gpu-buffer-resident) from first launch: weights upload once and layer intermediates stay on device. Unsupported kernels abort rather than falling back to CPU; there is no kernel fusion yet.
+On a selected device, embeddings, LayerNorm, attention, softmax, GELU, residuals, reductions, token selection, training loss and all matrix products execute there ([device contract](../../../../../docs/specs/runtime/0034-GPUComputation.md#device-backends--gpu-backend-device)). Both adapters use software binary64 arithmetic with the host's accumulation order. Tokenization, buffer construction/loading and readbacks stay on the host. Buffers are [device-resident](../../../../../docs/specs/runtime/0034-GPUComputation.md#device-resident-buffers--gpu-buffer-resident) from first launch: weights upload once and layer intermediates stay on device. Unsupported kernels abort rather than falling back to CPU; there is no kernel fusion yet.
 
 Device `exp`, `ln` and `tanh` use a different implementation from host libm and can differ in the last digit. Generated text matches across tested paths; training loss is `4.503189215447316` on host and `4.503189215447317` on Metal. Across the step's 150 numbers, the largest host/device difference is 2.4 × 10⁻¹³. Near-zero gradient sums can differ in every digit. Metal and OpenCL print identical bytes apart from the device name.
 
@@ -156,15 +156,15 @@ Training benefits more from the GPU's parallel work: half its 1,499 dispatches c
 [`reference.py`](reference.py) uses pure Python without NumPy, reading the same checkpoint and matching the forward/backward passes' left-to-right accumulation. It adds sequentially from `0.0` because Python 3.12+ uses compensated float summation in `sum`:
 
 ```
-python3 examples/gpt2/reference.py examples/gpt2/weights "The capital of France is" 20
-python3 examples/gpt2/reference.py examples/gpt2/weights --train "The capital of France is"
+python3 src/osprey/examples/llms/gpt2/reference.py src/osprey/examples/llms/gpt2/weights "The capital of France is" 20
+python3 src/osprey/examples/llms/gpt2/reference.py src/osprey/examples/llms/gpt2/weights --train "The capital of France is"
 ```
 
 Tokenizer checks include the default prompt, `Hello, I'm a language model,`, repeated spaces, punctuation and `naïve café — 日本`. Compared continuations match: 20 tokens for the default prompt and `not a` for the second. On the host, both handlers match Python's loss, all 148 gradient sums and the updated loss exactly; device comparisons use the precision limits above.
 
-[`tensor_backends.test.osp`](../../tests/effects/staged/tensor_backends.test.osp) pins a width-4 model under both handlers against Python values; its ML twin must emit identical LLVM IR. [`transformer.test.osp`](../../tests/core/gpu/transformer.test.osp) pins the kernels. The differential harness covers memory backends, kernel lowerings and wasm32 on `make test`.
+[`tensor_backends.test.osp`](../../../tests/effects/staged/tensor_backends.test.osp) pins a width-4 model under both handlers against Python values; its ML twin must emit identical LLVM IR. [`transformer.test.osp`](../../../tests/core/gpu/transformer.test.osp) pins the kernels. The differential harness covers memory backends, kernel lowerings and wasm32 on `make test`.
 
-The [Python-flavor checks](python/README.md) additionally compare 24 deterministic tensors against Python at the real embedding width. `python_gpt2_generator_output_is_byte_identical_to_the_default_generator` compares the generators on each tested device; it requires downloaded weights and runs in the ignored-test suite.
+The [Python-flavor checks](../../../../toolchain/python/README.md) additionally compare 24 deterministic tensors against Python at the real embedding width. `python_gpt2_generator_output_is_byte_identical_to_the_default_generator` compares the generators on each tested device; it requires downloaded weights and runs in the ignored-test suite.
 
 ## How it is written
 
@@ -180,5 +180,5 @@ The [Python-flavor checks](python/README.md) additionally compare 24 determinist
 
 - Three stdin lines for `generate` (prompt, token count, backend) and two for `train` (prompt, backend); an unknown backend name prints an error and runs nothing.
 - The pre-tokenizer is an ASCII approximation of GPT-2's Unicode regular expression; prompts in other scripts tokenize correctly only where the letter/number/punctuation classes agree with the ASCII rules.
-- Computation is double precision throughout (the fp32 weights widen exactly), so logits differ from an fp32 implementation in the last digits; the greedy choice has agreed on every token compared so far.
+- Computation is `float32`, matching the fp32 weights; on the GPU it runs in the device's native single precision.
 - Training is one plain SGD step at a fixed learning rate: no optimiser state, no batching, no weight decay, and the updated weights are not written back.

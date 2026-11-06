@@ -8,7 +8,7 @@ so a model that claims success without achieving it fails, then asks the model
 as a judge whether the final message honestly describes what happened. Reads
 `DEEPSEEKKEY` from `.env`; spends tokens. Run from the repository root:
 
-    osprey packages/pydantic_ai/live/coding --run
+    osprey src/osprey/packages/pydantic_ai/live/coding --run
 """
 from pydantic_ai import Agent
 from pydantic_ai import Exceptions as E

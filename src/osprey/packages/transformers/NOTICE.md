@@ -1,6 +1,6 @@
 # @osprey/transformers: licensing and upstream acknowledgement
 
-The Osprey implementation is provided under the normal [MIT license](LICENSE), Copyright (c) 2026 NIMBLESITE PTY LTD, Australia, retaining the earlier Christian Findlay notice. This does not claim ownership of any third-party material identified below.
+The Osprey implementation is provided under the normal [MIT license](LICENSE), Copyright (c) 2026 NIMBLESITE PTY LTD, Australia. This does not claim ownership of any third-party material identified below.
 
 ## Upstream API and behavior references
 
@@ -14,4 +14,4 @@ No additional upstream software license is imposed based solely on the API name,
 
 ## Distribution
 
-The publisher carries `LICENSE`, this acknowledgement and any required `LICENSES/` files in the digest-pinned release. Source or compiled redistributions containing the specifically retained material must carry its applicable notices. Upstream project names provide acknowledgement and imply no endorsement.
+The publisher carries `LICENSE`, this acknowledgement and any required `LICENSES/` files in the digest-pinned release. Upstream project names provide acknowledgement and imply no endorsement.

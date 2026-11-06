@@ -5,7 +5,7 @@ only finish by calling tools, and a second model call judges the answer.
 Reads `DEEPSEEKKEY` from `.env` in the working directory and talks to
 DeepSeek's OpenAI-compatible chat API over HTTPS. Run from the repository root:
 
-    osprey packages/pydantic_ai/live --run
+    osprey src/osprey/packages/pydantic_ai/live --run
 
 The agent has two tools, `get_temperature(city)` and `add(a, b)`, and is asked
 for the temperature in Paris plus ten. The checks pin the mechanics (the model

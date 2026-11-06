@@ -11,9 +11,10 @@ Encoding can report offsets into the untouched input, exactly as the real
 `tokenizers` BertNormalizer does. Implements [PORT-SCOPE] normalizer behaviour
 for @osprey/tokenizers.
 """
-from tokenizers.Unicode import is_chinese_char, is_control, is_whitespace, lowercase, strip_base
+from tokenizers import Nfc
+from tokenizers.Unicode import cps_text, is_chinese_char, is_control, is_whitespace, lowercase, strip_base
 
-__all__ = ["Norm", "norm_of", "norm_text", "bert_normalize", "replace_space", "prepend_cp", "empty_norm", "append_norm", "char_at", "start_at", "end_at"]
+__all__ = ["Norm", "norm_of", "norm_text", "bert_normalize", "nfc_normalize", "replace_space", "prepend_cp", "empty_norm", "append_norm", "char_at", "start_at", "end_at"]
 
 
 class Norm:
@@ -60,10 +61,6 @@ def norm_build(s, i, n, chars, starts, ends):
 def norm_text(n):
     """The normalized string, rebuilt from its codepoints."""
     return cps_text(n.chars)
-
-
-def cps_text(cps):
-    return join(toList(map(range(len(cps)), lambda i: unwrap_or(fromCodePoint(unwrap_or(listGet(cps, i), 63)), "?"))), "")
 
 
 def norm_expand(n, f):
@@ -151,3 +148,55 @@ def bert_normalize(text, clean, handle, strip, lower):
     c = strip_accents_norm(b) if strip else b
     d = lowercase_norm(c) if lower else c
     return d
+
+
+def nfc_normalize(n) -> Norm:
+    """The NFC normalizer over a Norm, keeping each character's original bytes.
+
+    An output character takes the span of the original character its canonical
+    decomposition starts in and consumes that decomposition's length, which is
+    the alignment the reference reports: a composed character covers the base
+    character it absorbed its marks from, and the marks themselves are skipped.
+    """
+    return align_by_decomposition(n, Nfc.nfc_cps(n.chars))
+
+
+def at_cps(cps, i):
+    return unwrap_or(listGet(cps, i), 63)
+
+
+class Aligned:
+    """The aligned Norm so far and how much of the original decomposition it has
+    consumed."""
+    norm: Norm
+    pos: int
+
+
+def align_by_decomposition(n, cps) -> Norm:
+    owners = decomposition_owners(n.chars)
+    return fold(range(len(cps)), Aligned(norm=empty_norm(), pos=0), lambda acc, j: align_char(n, owners, cps, acc, j)).norm
+
+
+def align_char(n, owners, cps, st, j):
+    cp = at_cps(cps, j)
+    owner = owner_at(owners, st.pos)
+    return Aligned(norm=append_norm(st.norm, cp, start_at(n, owner), end_at(n, owner)), pos=st.pos + len(Nfc.decompose_cp(cp)))
+
+
+def decomposition_owners(chars):
+    """For every character of the canonical decomposition, the index of the
+    character it came from."""
+    return fold(range(len(chars)), [], lambda acc, i: owners_of_char(acc, i, len(Nfc.decompose_cp(at_cps(chars, i)))))
+
+
+def owners_of_char(acc, i, count):
+    return fold(range(count), acc, lambda a, _k: listAppend(a, i))
+
+
+def owner_at(owners, pos):
+    """The original character a decomposition position belongs to: the last one
+    when the output ran past the decomposition."""
+    if pos < len(owners):
+        return unwrap_or(listGet(owners, pos), 0)
+    else:
+        return unwrap_or(listGet(owners, len(owners) - 1), 0)

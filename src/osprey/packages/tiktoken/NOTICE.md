@@ -1,6 +1,6 @@
 # @osprey/tiktoken: licensing and upstream acknowledgement
 
-The Osprey implementation is provided under the normal [MIT license](LICENSE), Copyright (c) 2026 NIMBLESITE PTY LTD, Australia, retaining the earlier Christian Findlay notice. This does not claim ownership of any third-party material identified below.
+The Osprey implementation is provided under the normal [MIT license](LICENSE), Copyright (c) 2026 NIMBLESITE PTY LTD, Australia. This does not claim ownership of any third-party material identified below.
 
 ## Upstream API and behavior references
 
@@ -11,6 +11,8 @@ These repositories and releases are acknowledged as API, behavior and test-oracl
 - [re](https://github.com/python/cpython): 3.12.13.
 
 ## Specifically retained third-party material
+
+`CLASSIC_GPT2_PAT` and `CLASSIC_CL100K_PAT` in `oracle/tiktoken.cpython` reproduce regular expressions from tiktoken, covered by [`LICENSES/tiktoken.txt`](LICENSES/tiktoken.txt).
 
 The cumulative expression for the identified material is `MIT AND Unicode-3.0`. These additional terms apply to that material; they do not transfer ownership of the Osprey implementation or turn upstream API references into dependencies.
 

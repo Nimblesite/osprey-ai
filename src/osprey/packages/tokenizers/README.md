@@ -4,6 +4,16 @@ A port of Hugging Face [`tokenizers`](https://github.com/huggingface/tokenizers)
 
 The suite compares ids, tokens, char offsets, type ids and decodes with the real package on empty, whitespace, punctuation, accented Latin, CJK, emoji, very-long-word and unknown inputs.
 
+## Origin, license and thanks
+
+**Original project:** [tokenizers](https://github.com/huggingface/tokenizers).
+
+**How it was ported.** Osprey's Python flavor reads like Python, so this port keeps tokenizers's module, function and argument names wherever it can, and its tests compare results with tokenizers 0.23.3 running under CPython. That keeps it closer to the original than a port to a different-looking language usually is. It is still a reimplementation: the code is written for Osprey's types, effects and runtime, and tokenizers is not bundled, linked or needed at run time.
+
+**License.** tokenizers is Apache-2.0 licensed. This package is MIT, Copyright NIMBLESITE PTY LTD, Australia; that grant covers Osprey's own code and does not relicense anything of tokenizers's. [NOTICE.md](NOTICE.md) lists any third-party material the package carries and the terms that come with it (copies in [LICENSES/](LICENSES/)).
+
+**Thanks** to Hugging Face and the tokenizers contributors for [tokenizers](https://github.com/huggingface/tokenizers), to OpenAI for GPT-2's byte-to-unicode mapping, and to the Unicode Consortium, whose character data the tables in NOTICE.md derive from. Naming tokenizers credits it; it does not imply that its maintainers endorse this port.
+
 ## API map
 
 | Osprey module | Function | Original |
@@ -21,7 +31,7 @@ The suite compares ids, tokens, char offsets, type ids and decodes with the real
 - **Lowercase/strip-accent tables** cover ASCII, Latin-1 Supplement, Latin Extended-A, basic Greek, fullwidth Latin, the dotted İ and sharp ẞ; other scripts are passed through unchanged. Strip-accents implements NFD-then-drop-`Mn` for those ranges (the combining marks U+0300..U+036F).
 - **`is_control`** covers the Cc controls (U+0000..U+001F, U+007F..U+009F); the wider Unicode "C" categories (Cf/Cs/Co/Cn) are not tabulated, so e.g. soft hyphens are kept rather than dropped. The test corpus stays inside Cc.
 - **`is_word_char`** (the `Whitespace` pre-tokenizer's `\w`) tabulates letters, marks, decimal digits, connector punctuation and join controls from the Unicode Character Database, matching the Rust regex `\w` for the corpus.
-- **WordPieceTrainer / UnigramTrainer are not ported.** Both iterate a Rust `HashMap` whose order varies per process, so training twice on the same corpus yields different vocabularies (non-deterministic). The suite uses a fixed hand-built WordPiece vocabulary and a Unigram vocabulary that was trained once and frozen in `scripts/oracles/tokenizers.py`; the algorithms the trainers produce are exercised directly.
+- **WordPieceTrainer / UnigramTrainer are not ported.** Both iterate a Rust `HashMap` whose order varies per process, so training twice on the same corpus yields different vocabularies (non-deterministic). The suite uses a fixed hand-built WordPiece vocabulary and a Unigram vocabulary that was trained once and frozen in `src/osprey/packages/tokenizers/oracle/tokenizers.cpython`; the algorithms the trainers produce are exercised directly.
 - The record `Norm` (chars + per-codepoint original byte ranges) models tokenizers' `NormalizedString` alignment; offsets are converted to the Python binding's **char** offsets.
 - TemplateProcessing is specialized to the BERT templates above rather than a generic template parser.
 

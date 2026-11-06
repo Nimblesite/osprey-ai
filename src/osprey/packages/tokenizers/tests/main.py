@@ -1,10 +1,10 @@
 # osprey: flavor=python
 """@osprey/tokenizers' suite: every encode, decode, pre-tokenization and
 normalization compared with the real `tokenizers` package's output
-(scripts/oracles/tokenizers.py generates tests/expected.py)."""
+(src/osprey/packages/tokenizers/oracle/tokenizers.cpython generates tests/expected.py)."""
 from testing import Check
 from tokenizers_expected import Expected
-from tokenizers.Decoders import byte_fallback_decode_chain, metaspace_decode_chain, wordpiece_decode
+from tokenizers.Decoders import byte_fallback_decode_chain, metaspace_decode_chain, utf8_decode, wordpiece_decode
 from tokenizers.Models import (
     Token, build_unigram, build_wordlevel, build_wordpiece, char_starts,
     id_to_token, unigram_encode, unigram_tokenize, wordlevel_tokenize, wordpiece_tokenize,
@@ -20,9 +20,18 @@ from tokenizers.Tokenizer import (
     wordlevel_decode_pipeline, wordlevel_encode_pipeline, wordpiece_decode_pipeline,
     wordpiece_encode, wordpiece_encode_pair,
 )
+from tokenizers.Category import LETTER_RANGES, MARK_RANGES, NUMBER_RANGES, is_letter, is_mark, is_number
+from tokenizers.HfJson import load_qwen_tokenizer
+from tokenizers import GgufVocab, NfcData
+from tokenizers.Models import BpeModel, build_bpe, bpe_tokenize, Token as ModelToken
+from tokenizers.Nfc import HANGUL_SBASE, HANGUL_SCOUNT, canonical_order, combining_class, compose, composite, decompose, decompose_cp, nfc_cps, nfc_text, nfd_cps, nfd_text
+from tokenizers.Normalizers import nfc_normalize
+from tokenizers.PreTokenizers import BYTE_CHARS, QWEN_PATTERN, byte_of_char, bytelevel_piece, bytelevel_raw, bytelevel_text, qwen_piece_len, qwen_pretokenize, qwen_split
+from tokenizers.Decoders import bytelevel_decode
+from tokenizers.Tokenizer import AddedToken, QwenTokenizer, qwen_decode, qwen_encode
 from tokenizers.Unicode import (
-    is_chinese_char, is_control, is_numeric, is_punctuation, is_whitespace,
-    is_word_char, lowercase, strip_base,
+    cps_text, in_ranges, is_chinese_char, is_control, is_numeric, is_punctuation,
+    is_whitespace, is_word_char, lowercase, strip_base, text_cp_starts, text_cps,
 )
 
 
@@ -361,9 +370,326 @@ def direct_cases():
     ])
 
 
+def utf8_cases():
+    """The UTF-8 decoder over long text and every malformed shape.
+
+    A per-codepoint recursion overflows the stack here, so the long case is the
+    regression: 150,000 three-byte characters in one byte list.
+    """
+    long_cps = toList(map(range(450000), wide_byte))
+    long_text = cps_text(toList(map(range(150000), lambda i: 26085)))
+    names = ["utf8.empty", "utf8.ascii", "utf8.two", "utf8.three", "utf8.four", "utf8.long"]
+    byte_rows = [[], [104, 105], [195, 169], [230, 151, 165], [240, 159, 152, 128], long_cps]
+    text_rows = ["", "hi", cps_text([233]), cps_text([26085]), cps_text([128512]), long_text]
+    cases = fold(range(len(names)), [], lambda acc, i: listAppend(acc, utf8_text(unwrap_or(listGet(names, i), ""), unwrap_or(listGet(byte_rows, i), []), unwrap_or(listGet(text_rows, i), ""))))
+    return listConcat(cases, [
+        Check.truth("utf8.lone continuation", is_error(utf8_decode([128], 0, "")), "a lone continuation byte decoded"),
+        Check.truth("utf8.truncated", is_error(utf8_decode([230, 151], 0, "")), "a truncated sequence decoded"),
+        Check.truth("utf8.bad lead", is_error(utf8_decode([245], 0, "")), "0xF5 decoded"),
+        Check.truth("utf8.overlong lead", is_error(utf8_decode([192, 128], 0, "")), "an overlong pair decoded"),
+        Check.truth("utf8.surrogate", is_error(utf8_decode([237, 160, 128], 0, "")), "a surrogate decoded"),
+        Check.truth("utf8.bad continuation", is_error(utf8_decode([230, 65, 165], 0, "")), "a bad continuation byte decoded"),
+    ])
+
+
+def wide_byte(i):
+    """The i-th byte of a repeating three-byte sequence: U+65E5, 150,000 times."""
+    return 230 if i % 3 == 0 else 151 if i % 3 == 1 else 165
+
+
+def utf8_text(name, bytes_, want):
+    match utf8_decode(bytes_, 0, ""):
+        case Success(value=value):
+            return Check.equal(name, value, want)
+        case Error(message=message):
+            return Check.failed(name, "Error: " + message)
+
+
+def is_error(r):
+    match r:
+        case Success(value=_value):
+            return False
+        case Error(message=_message):
+            return True
+
+
+
+# ---------------------------------------------------------------------------
+# [LLM-TOKENIZER]: NFC, the Qwen split, ByteLevel and byte-level BPE
+# ---------------------------------------------------------------------------
+
+def qwen_model():
+    """The byte-level BPE model the oracle's subset vocabulary describes."""
+    return unwrap_or(build_bpe(Expected.QWEN_BYTE_IDS, Expected.QWEN_MERGES_LEFT, Expected.QWEN_MERGES_RIGHT, Expected.QWEN_MERGE_IDS), empty_bpe())
+
+
+def empty_bpe():
+    return BpeModel(ranks={}, entries=[])
+
+
+def qwen_added():
+    return toList(map(range(len(Expected.QWEN_ADDED_CONTENT)), lambda i: AddedToken(
+        content=at_str(Expected.QWEN_ADDED_CONTENT, i),
+        id=at_int(Expected.QWEN_ADDED_IDS, i),
+        special=at_int(Expected.QWEN_ADDED_SPECIAL, i) == 1,
+        lstrip=False,
+        rstrip=False,
+        single_word=False,
+    )))
+
+
+def at_str(row, i):
+    return unwrap_or(listGet(row, i), "")
+
+
+def at_int(row, i):
+    return unwrap_or(listGet(row, i), -1)
+
+
+def qwen_tokenizer():
+    return QwenTokenizer(model=qwen_model(), added=qwen_added())
+
+
+def nfc_cases():
+    """The reference's NFC and NFD for decomposed, precomposed, Hangul, Vietnamese,
+    Devanagari, Thai, Hebrew and Arabic text, plus the combining-class ordering."""
+    return fold(range(len(Expected.NFC_INPUTS)), unicode_table_cases(), lambda acc, i: listConcat(acc, nfc_row(i)))
+
+
+def unicode_table_cases():
+    return [
+        Check.ints_equal("unicode.letter.range", [at_int(LETTER_RANGES, 0), at_int(LETTER_RANGES, 1)], [65, 90]),
+        Check.ints_equal("unicode.mark.range", [at_int(MARK_RANGES, 0), at_int(MARK_RANGES, 1)], [768, 879]),
+        Check.ints_equal("unicode.number.range", [at_int(NUMBER_RANGES, 0), at_int(NUMBER_RANGES, 1)], [48, 57]),
+        Check.equal("unicode.ccc.aligned", len(NfcData.CCC_KEYS), len(NfcData.CCC_VALUES)),
+        Check.equal("unicode.comp.aligned", len(NfcData.COMP_KEYS), len(NfcData.COMP_VALUES)),
+        Check.equal("unicode.decomp.offsets", len(NfcData.DECOMP_OFFSETS), len(NfcData.DECOMP_KEYS) + 1),
+        Check.equal("unicode.decomp.extent", at_int(NfcData.DECOMP_OFFSETS, len(NfcData.DECOMP_KEYS)), len(NfcData.DECOMP_CHARS)),
+        Check.ints_equal("unicode.hangul.first", decompose_cp(HANGUL_SBASE), [4352, 4449]),
+        Check.ints_equal("unicode.hangul.last", decompose_cp(HANGUL_SBASE + HANGUL_SCOUNT - 1), [4370, 4469, 4546]),
+        Check.ints_equal("unicode.decompose", decompose([192, 98]), [65, 768, 98]),
+        Check.ints_equal("unicode.canonical_order", canonical_order([65, 768, 807]), [65, 807, 768]),
+        Check.equal("unicode.composite", composite(65, 768), 192),
+        Check.ints_equal("unicode.compose", compose([65, 768, 98]), [192, 98]),
+        Check.equal("gguf.kind.unused", GgufVocab.UNUSED, 5),
+    ]
+
+
+def nfc_row(i):
+    text = unwrap_or(listGet(Expected.NFC_INPUTS, i), "")
+    return [
+        Check.equal(f"nfc.{i}", nfc_text(text), unwrap_or(listGet(Expected.NFC_EXPECTED, i), "")),
+        Check.equal(f"nfd.{i}", nfd_text(text), unwrap_or(listGet(Expected.NFD_EXPECTED, i), "")),
+        Check.equal(f"nfc.cps.{i}", cps_text(nfc_cps(text_cps(text))), unwrap_or(listGet(Expected.NFC_EXPECTED, i), "")),
+        Check.equal(f"nfd.cps.{i}", cps_text(nfd_cps(text_cps(text))), unwrap_or(listGet(Expected.NFD_EXPECTED, i), "")),
+        Check.truth(f"nfc.stable.{i}", nfc_text(nfc_text(text)) == nfc_text(text), "NFC is not idempotent here"),
+    ]
+
+
+def qwen_cases():
+    """The whole Qwen pipeline, byte-identical to the reference package, from the
+    `tokenizer.json` tables and again from the same vocabulary in GGUF form."""
+    tok = qwen_tokenizer()
+    return concat_all([
+        fold(range(len(Expected.QWEN_INPUTS)), [], lambda acc, i: listConcat(acc, qwen_row(tok, i, "qwen"))),
+        qwen_refusal_cases(),
+        gguf_cases(),
+    ])
+
+
+def gguf_cases():
+    """[LLM-TOKENIZER] The same encodings and decodes from `tokenizer.ggml.tokens`,
+    `token_type` and `merges`, plus the refusals: a merge whose spelling is not a
+    token, and a vocabulary missing a byte."""
+    tables = gguf_tables()
+    match GgufVocab.qwen_from_vocabulary(tables.tokens, tables.types, tables.merges):
+        case Success(value=tok):
+            return concat_all([
+                fold(range(len(Expected.QWEN_INPUTS)), [], lambda acc, i: listConcat(acc, qwen_row(tok, i, "gguf"))),
+                [Check.equal("gguf.added.count", len(tok.added), len(Expected.QWEN_ADDED_IDS))],
+                gguf_refusals(tables),
+            ])
+        case Error(message=message):
+            return [Check.failed("gguf.build", message)]
+
+
+class GgufTables:
+    """The three GGUF vocabulary tables, rebuilt from the oracle's subset."""
+    tokens: list[str]
+    types: list[int]
+    merges: list[str]
+
+
+def gguf_tables():
+    """`tokens[id]` for every byte, merge and added id the oracle recorded, `""` and
+    type 0 elsewhere, and each merge as `left right`."""
+    n = Lists_max(Expected.QWEN_ADDED_IDS) + 1
+    spelled = fold(range(len(Expected.QWEN_MERGE_IDS)), fold(range(256), {}, lambda acc, b: mapSet(acc, toString(at_int(Expected.QWEN_BYTE_IDS, b)), bytelevel_text([b]))), lambda acc, i: mapSet(acc, toString(at_int(Expected.QWEN_MERGE_IDS, i)), at_str(Expected.QWEN_MERGES_LEFT, i) + at_str(Expected.QWEN_MERGES_RIGHT, i)))
+    named = fold(range(len(Expected.QWEN_ADDED_IDS)), spelled, lambda acc, i: mapSet(acc, toString(at_int(Expected.QWEN_ADDED_IDS, i)), at_str(Expected.QWEN_ADDED_CONTENT, i)))
+    kinds = fold(range(len(Expected.QWEN_ADDED_IDS)), {}, lambda acc, i: mapSet(acc, toString(at_int(Expected.QWEN_ADDED_IDS, i)), GgufVocab.CONTROL if at_int(Expected.QWEN_ADDED_SPECIAL, i) == 1 else GgufVocab.USER_DEFINED))
+    return GgufTables(
+        tokens=toList(map(range(n), lambda i: unwrap_or(mapGet(named, toString(i)), ""))),
+        types=toList(map(range(n), lambda i: unwrap_or(mapGet(kinds, toString(i)), 1))),
+        merges=toList(map(range(len(Expected.QWEN_MERGE_IDS)), lambda i: at_str(Expected.QWEN_MERGES_LEFT, i) + " " + at_str(Expected.QWEN_MERGES_RIGHT, i))),
+    )
+
+
+def Lists_max(xs):
+    return fold(range(len(xs)), 0, lambda m, i: at_int(xs, i) if at_int(xs, i) > m else m)
+
+
+def gguf_refusals(tables):
+    return [
+        refused("gguf.rejects.merge", GgufVocab.qwen_from_vocabulary(tables.tokens, tables.types, listAppend(tables.merges, "zz qq")), "merge " + toString(len(tables.merges)) + " names a spelling the vocabulary lacks"),
+        refused("gguf.rejects.byte", GgufVocab.qwen_from_vocabulary(replace_at(tables.tokens, at_int(Expected.QWEN_BYTE_IDS, 65), ""), tables.types, tables.merges), "the vocabulary has no token for byte 65"),
+    ]
+
+
+def refused(name, result, want):
+    match result:
+        case Success(value=_tok):
+            return Check.failed(name, "built a tokenizer from a broken table")
+        case Error(message=message):
+            return Check.equal(name, message, want)
+
+
+def replace_at(xs, position, value):
+    return toList(map(range(len(xs)), lambda i: value if i == position else unwrap_or(listGet(xs, i), "")))
+
+
+def qwen_row(tok, i, label):
+    text = unwrap_or(listGet(Expected.QWEN_INPUTS, i), "")
+    match qwen_encode(tok, text):
+        case Success(value=enc):
+            return listConcat([
+                Check.ints_equal(f"{label}.{i}.ids", enc.ids, unwrap_or(listGet(Expected.QWEN_IDS, i), [])),
+                strs_equal(f"{label}.{i}.tokens", enc.tokens, unwrap_or(listGet(Expected.QWEN_TOKENS, i), [])),
+            ], [
+                Check.ints_equal(f"{label}.{i}.type_ids", enc.type_ids, unwrap_or(listGet(Expected.QWEN_TYPE_IDS, i), [])),
+                offs_equal(f"{label}.{i}.offsets", offs_list(enc), unwrap_or(listGet(Expected.QWEN_OFFSETS, i), [])),
+                Check.equal(f"{label}.{i}.decode", decoded(tok, enc.ids, False), unwrap_or(listGet(Expected.QWEN_DECODES, i), "")),
+                Check.equal(f"{label}.{i}.skip", decoded(tok, enc.ids, True), unwrap_or(listGet(Expected.QWEN_SKIP_DECODES, i), "")),
+                strs_equal(f"{label}.{i}.pretok", mapList(qwen_pretokenize(norm_of(nfc_text(text))), lambda p: cps_text(p.chars)), unwrap_or(listGet(Expected.QWEN_PRETOK_PIECES, i), [])),
+            ])
+        case Error(message=message):
+            return [Check.failed(f"{label}.{i}", "Error: " + message)]
+
+
+def decoded(tok, ids, skip):
+    match qwen_decode(tok, ids, skip):
+        case Success(value=text):
+            return text
+        case Error(message=message):
+            return "Error: " + message
+
+
+def qwen_refusal_cases():
+    """A document declaring a pipeline this port does not implement is refused."""
+    return [
+        Check.truth("qwen.json.refused", not accepted(load_qwen_tokenizer("{\"normalizer\":{\"type\":\"NFD\"}}")), "an NFD pipeline was accepted"),
+        Check.truth("qwen.json.notjson", not accepted(load_qwen_tokenizer("not json")), "bad JSON was accepted"),
+        Check.truth("qwen.json.empty", not accepted(load_qwen_tokenizer("{}")), "an empty document was accepted"),
+        Check.truth("qwen.bpe.rejects", not accepted(build_bpe([], [], [], [])), "an empty vocabulary was accepted"),
+        Check.truth("qwen.bpe.rejects.merges", not accepted(build_bpe(empty_byte_ids_test(), ["a"], ["b"], [-1])), "a merge whose id is already past was accepted"),
+    ]
+
+
+def empty_byte_ids_test():
+    return toList(map(range(256), lambda i: 1000 + i))
+
+
+def accepted(r):
+    """Whether a Result holds a value."""
+    match r:
+        case Success(value=_value):
+            return True
+        case Error(message=_message):
+            return False
+
+
+def split_oracle_case(i):
+    text = nfc_text(at_str(Expected.SPLIT_INPUTS, i))
+    pieces = qwen_pretokenize(norm_of(text))
+    return [
+        strs_equal(f"split.{i}.pieces", mapList(pieces, norm_text), unwrap_or(listGet(Expected.SPLIT_PIECES, i), [])),
+        offs_equal(f"split.{i}.offsets", pretok_offsets(text, pieces), unwrap_or(listGet(Expected.SPLIT_OFFSETS, i), [])),
+    ]
+
+
+def byte_boundaries():
+    return [
+        refused("utf8.e0.overlong", utf8_decode([224, 159, 128], 0, ""), "bad utf8 at byte 0"),
+        refused("utf8.f0.overlong", utf8_decode([240, 143, 128, 128], 0, ""), "bad utf8 at byte 0"),
+        refused("utf8.f4.too_high", utf8_decode([65, 244, 144, 128, 128], 0, ""), "bad utf8 at byte 1"),
+        Check.equal("utf8.offset", unwrap_or(utf8_decode([65, 195, 169], 1, "x"), ""), "xé"),
+        refused("bytelevel.rejects", bytelevel_decode(["中", "a"]), "character 20013 is not a byte-level symbol"),
+        Check.equal("bytelevel.split.char", unwrap_or(bytelevel_decode([bytelevel_text([195]), bytelevel_text([169])]), ""), "é"),
+        Check.equal("bytelevel.lossy", unwrap_or(bytelevel_decode([bytelevel_text([255, 226, 150, 65])]), ""), "��A"),
+        strs_equal("meta.first", mapList(metaspace_pretokenize(norm_of("a b"), META_CP, 1, True), norm_text), ["▁a", "▁b"]),
+        strs_equal("meta.first.nonzero", mapList(metaspace_pretokenize(append_norm(empty_norm(), 97, 5, 6), META_CP, 1, True), norm_text), ["a"]),
+        strs_equal("meta.never.unsplit", mapList(metaspace_pretokenize(norm_of("a b"), META_CP, 2, False), norm_text), ["a▁b"]),
+    ]
+
+
+def qwen_error_boundaries():
+    known = at_int(Expected.QWEN_BYTE_IDS, 65)
+    missing = 999999999
+    tok = qwen_tokenizer()
+    return [
+        refused("bpe.merge.lengths", build_bpe(Expected.QWEN_BYTE_IDS, ["a"], [], []), "the merge lists disagree in length"),
+        refused("bpe.merge.invalid", build_bpe(Expected.QWEN_BYTE_IDS, ["中", "b"], ["a", "c"], [999, 1000]), "merge 0 is unusable: its halves must be byte-level text and its id must exceed every earlier merge's"),
+        refused("qwen.decode.missing.first", qwen_decode(tok, [missing, known], False), "no token with id 999999999"),
+        refused("qwen.decode.missing.middle", qwen_decode(tok, [known, missing, known], False), "no token with id 999999999"),
+    ]
+
+
+def qwen_pipeline_document():
+    pattern = unwrap_or(jsonQuote(QWEN_PATTERN), "")
+    return ("{\"normalizer\":{\"type\":\"NFC\"},\"pre_tokenizer\":{\"type\":\"Sequence\",\"pretokenizers\":["
+        + "{\"type\":\"Split\",\"behavior\":\"Isolated\",\"invert\":false,\"pattern\":{\"Regex\":" + pattern + "}},"
+        + "{\"type\":\"ByteLevel\",\"add_prefix_space\":false,\"use_regex\":false}]},"
+        + "\"decoder\":{\"type\":\"ByteLevel\",\"add_prefix_space\":false,\"use_regex\":false},"
+        + "\"post_processor\":{\"type\":\"ByteLevel\",\"add_prefix_space\":false,\"trim_offsets\":false},"
+        + "\"model\":{\"type\":\"BPE\",\"ignore_merges\":false,\"byte_fallback\":false,\"fuse_unk\":false,"
+        + "\"unk_token\":null,\"continuing_subword_prefix\":\"\",\"end_of_word_suffix\":\"\"}}")
+
+
+def qwen_added_boundaries():
+    token = AddedToken(content="middle", id=999999998, special=False, lstrip=True, rstrip=True, single_word=True)
+    broken = QwenTokenizer(model=empty_bpe(), added=[token])
+    tok = QwenTokenizer(model=qwen_model(), added=[token])
+    text = " \tmiddle\n "
+    match qwen_encode(tok, text):
+        case Error(message=message):
+            return [Check.failed("qwen.added.strip", message)]
+        case Success(value=enc):
+            return listConcat(core_cases("qwen.added.strip", enc, [token.id], ["middle"], [[0, len(text)]]), [
+                refused("qwen.encode.missing.byte", qwen_encode(broken, "a middle b"), "segment 0 could not be tokenized"),
+                qwen_added_requires_boundaries(tok, token.id),
+            ])
+
+
+def qwen_added_requires_boundaries(tok, id):
+    match qwen_encode(tok, "amiddle middleb"):
+        case Success(value=enc):
+            return Check.truth("qwen.added.single_word", not listContains(enc.ids, id), "matched inside a word")
+        case Error(message=message):
+            return Check.failed("qwen.added.single_word", message)
+
+
+def qwen_public_boundaries():
+    return [
+        Check.equal("qwen.contraction.re", qwen_piece_len(norm_of("'RE"), 0), 3),
+        Check.equal("qwen.contraction.ve", qwen_piece_len(norm_of("'ve"), 0), 3),
+        Check.equal("qwen.contraction.ll", qwen_piece_len(norm_of("'Ll"), 0), 3),
+        refused("qwen.json.external.tables", load_qwen_tokenizer(qwen_pipeline_document()), "tokenizer.json: this port reads the vocabulary and merges from supplied data, not from the document (see this module's docstring)"),
+    ]
+
+
 def all_cases():
     """Every suite case, grouped by pipeline layer."""
-    return concat_all([encode_cases(), pretokenizer_cases(), normalizer_cases(), direct_cases()])
+    splits = fold(range(len(Expected.SPLIT_INPUTS)), [], lambda acc, i: listConcat(acc, split_oracle_case(i)))
+    return concat_all([encode_cases(), pretokenizer_cases(), normalizer_cases(), direct_cases(), utf8_cases(), nfc_cases(), qwen_cases(), splits, byte_boundaries(), qwen_error_boundaries(), qwen_added_boundaries(), qwen_public_boundaries()])
 
 
 def main():
