@@ -3,7 +3,7 @@
 # osprey: module=ToolJsonFrame
 """One JSON frame's reaction to one byte, and the number scanners beneath it.
 
-Implements [LLM-TOOL-CONSTRAIN] of docs/specs/applications/LocalCodingModel.md.
+Implements [LLM-TOOL-CONSTRAIN] of docs/specs/local-coding-model.md.
 """
 
 from qwen import ToolSchema

@@ -2,8 +2,8 @@
 and read back with its GGUFReader, plus the inputs that reader rejects.
 
 Writes src/osprey/packages/gguf/tests/expected.py, which the suite compares the port against
-([PORT-TEST-ORACLE], docs/specs/ecosystem/0043-PythonFlavorPorts.md). Run it in the
-oracle virtualenv: `python -I src/osprey/packages/testing/oracle/oracle.cpython gguf`.
+([PORT-TEST-ORACLE], docs/specs/python-ports.md). Run it in the
+oracle virtualenv: `python -I scripts/oracle/oracle.cpython gguf`.
 
 Every accepted fixture records the reader's whole view of the file: the header
 figures, each metadata field (name, offset, value type, element type and value),

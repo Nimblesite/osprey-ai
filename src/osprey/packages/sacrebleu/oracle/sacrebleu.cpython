@@ -1,7 +1,7 @@
 """CPython oracle for @osprey/sacrebleu: BLEU, chrF and tokenizer values.
 
 Writes src/osprey/packages/sacrebleu/tests/expected.py. Run with the oracle virtualenv:
-`python -I src/osprey/packages/testing/oracle/oracle.cpython sacrebleu`.
+`python -I scripts/oracle/oracle.cpython sacrebleu`.
 """
 
 from expected_module import write

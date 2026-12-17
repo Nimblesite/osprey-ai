@@ -3,7 +3,7 @@
 # osprey: module=ToolCallGrammar
 """The call grammar inside <tool_call>: the function name, its parameters, values and closes.
 
-Implements [LLM-TOOL-CONSTRAIN] of docs/specs/applications/LocalCodingModel.md.
+Implements [LLM-TOOL-CONSTRAIN] of docs/specs/local-coding-model.md.
 """
 
 from qwen import ToolJsonScan

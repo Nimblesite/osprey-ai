@@ -19,7 +19,7 @@ Osprey port's build_topo uses, so gradients are reproducible. All gradient
 arithmetic still runs micrograd's own `_backward` closures.
 
 Usage: $ORACLE src/osprey/packages/micrograd/oracle/micrograd.cpython   (from the repository root; writes
-tests/expected.py through the shared writer in src/osprey/packages/testing/oracle/expected_module.cpython)
+tests/expected.py through the shared writer in scripts/oracle/expected_module.cpython)
 """
 
 import math

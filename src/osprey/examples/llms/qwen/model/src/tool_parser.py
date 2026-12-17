@@ -32,7 +32,7 @@ turn that ended inside a `<think>` or `<tool_call>` as an error instead of
 truncating it silently.
 
 Implements [LLM-TOOL-PARSE] and [LLM-TOOL-REPAIR] of
-docs/specs/applications/LocalCodingModel.md: a call whose arguments fail the
+docs/specs/local-coding-model.md: a call whose arguments fail the
 tool's schema closes as a `Call` carrying a tool error and `JsonNull`
 arguments, so the harness hands the model a `<tool_response>` it can recover
 from and never sees invented arguments.

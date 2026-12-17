@@ -1,0 +1,21 @@
+{
+  "_doc": "Minimum line coverage of each package's own src, in percent. A floor only goes up.",
+  "packages": {
+    "einops": 96.4,
+    "faiss": 95.6,
+    "flash_attn": 100.0,
+    "gguf": 95.8,
+    "micrograd": 97.5,
+    "numpy": 98.3,
+    "pydantic_ai": 95.4,
+    "rouge_score": 96.8,
+    "sacrebleu": 99.6,
+    "safetensors": 98.5,
+    "scipy": 92.5,
+    "sklearn": 99.2,
+    "tiktoken": 95.3,
+    "tokenizers": 98.0,
+    "torch": 98.9,
+    "transformers": 0
+  }
+}

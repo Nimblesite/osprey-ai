@@ -21,18 +21,18 @@ class on_gpu:
         return answered(gpuMatMul(a, b, rows, inner, cols))
 ```
 
-Tokenization, checkpoint file reads and the loop that chooses each new token run on the CPU. A selected GPU receives a dense buffer on its first kernel use. Later kernels can reuse that buffer. A host read can bring the result back. Set `OSPREY_GPU_TRACE=1` to see completed dispatches with their kernel names and thread counts. [Tokenizer](tokenizer.py) · [Forward pass](model.py) · [Sampler](generate/generate.py) · [GPU dispatch and residency](../../../../../../docs/specs/runtime/0034-GPUComputation.md#device-resident-buffers--gpu-buffer-resident)
+Tokenization, checkpoint file reads and the loop that chooses each new token run on the CPU. A selected GPU receives a dense buffer on its first kernel use. Later kernels can reuse that buffer. A host read can bring the result back. Set `OSPREY_GPU_TRACE=1` to see completed dispatches with their kernel names and thread counts. [Tokenizer](tokenizer.py) · [Forward pass](model.py) · [Sampler](generate/generate.py) · [GPU dispatch and residency](https://github.com/Nimblesite/osprey/blob/main/docs/specs/runtime/0034-GPUComputation.md#device-resident-buffers--gpu-buffer-resident)
 
 ## Run the model
 
 From the repository root, these commands fetch the published weights and tokenizer merges on first use. The first uses Metal. The second runs the list handler on the CPU.
 
 ```sh
-make -C src/toolchain/targets/llms gpt2 FLAVOR=python GPU=metal PROMPT="The capital of France is" TOKENS=20
-make -C src/toolchain/targets/llms gpt2 FLAVOR=python BACKEND=lists PROMPT="The capital of France is" TOKENS=1
+make gpt2 FLAVOR=python GPU=metal PROMPT="The capital of France is" TOKENS=20
+make gpt2 FLAVOR=python BACKEND=lists PROMPT="The capital of France is" TOKENS=1
 ```
 
-The sampler prints the device, prompt token IDs, generated count and decoded text. It runs one forward pass for the prompt and reuses each block’s cached state on subsequent tokens. The training example uses the Default flavor. [Training project](../train) · [Target definitions](../../../../../toolchain/targets/llms/Makefile)
+The sampler prints the device, prompt token IDs, generated count and decoded text. It runs one forward pass for the prompt and reuses each block’s cached state on subsequent tokens. The training example uses the Default flavor. [Training project](../train) · [Target definitions](https://github.com/Nimblesite/osprey/blob/main/src/toolchain/targets/llms/Makefile)
 
 ## Check the handlers without model weights
 

@@ -1,0 +1,118 @@
+# Publishes this repository's packages (src/osprey/packages/<name>) to the Osprey registry [PORT-PUBLISH]: from main
+# only, after CI passed on that commit, one package at a time, skipping any whose source the registry already serves
+# [PACKAGE-PUBLISH-ON-CHANGE]. Each run signs a release intent with a GitHub OIDC token; the registry accepts it only
+# under the package's workflow grant, which names this file and the registry-release environment.
+#   gh workflow run publish-packages.yml                        every changed package
+#   gh workflow run publish-packages.yml -f packages="numpy"    just these
+name: Publish packages
+run-name: Publish ${{ inputs.packages || 'every changed package' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: Space-separated directories under src/osprey/packages; empty = all
+        required: false
+        type: string
+      breaking:
+        description: Start a new compatibility epoch for every listed package
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-packages
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+      baseline: ${{ steps.baseline.outputs.json }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=completed" -q '[.workflow_runs[].conclusion] | index("success")')
+          [ "$conclusion" != null ] || { echo "::error::CI has not passed on $GITHUB_SHA"; exit 1; }
+      - id: list
+        name: Refuse a directory that is not a package; skip one already live with this source
+        env:
+          REQUESTED: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          requested=${REQUESTED:-$(python3 -c 'import sys; sys.path.insert(0, "scripts"); import suites; print(" ".join(suites.packages()))')}
+          names=()
+          for name in $requested; do
+            case "$name" in *[!a-z0-9_]*|'') echo "::error::'$name' is not a package directory"; exit 1;; esac
+            case "$name" in testing|jinja2) echo "::error::$name belongs to osprey"; exit 1;; esac
+            [ -f "src/osprey/packages/$name/osprey.toml" ] || { echo "::error::src/osprey/packages/$name has no osprey.toml"; exit 1; }
+            verdict=$(node scripts/ci/package-source.mjs "$name")
+            echo "::notice::$name: $verdict"
+            case "$verdict" in live\ *) ;; *) names+=("\"$name\"") ;; esac
+          done
+          echo "packages=[$(IFS=,; echo "${names[*]}")]" >> "$GITHUB_OUTPUT"
+      - id: baseline
+        name: Each package's newest live release before publishing
+        if: steps.list.outputs.packages != '[]'
+        env:
+          PACKAGES: ${{ steps.list.outputs.packages }}
+        run: |
+          mapfile -t names < <(jq -r '.[]' <<< "$PACKAGES")
+          echo "json=$(scripts/ci/package-live.sh baseline "${names[@]}")" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish @osprey/${{ matrix.package }}
+    needs: plan
+    if: needs.plan.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: registry-release
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      # One at a time: parallel intents died with `http.transport: Error` on 2026-12-14.
+      max-parallel: 1
+      matrix:
+        package: ${{ fromJSON(needs.plan.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Nimblesite/osprey-packages/.github/actions/release@e5b7328108063035e5d7caa8ea55fb4e964f48e1 # v0.12.8
+        with:
+          project: src/osprey/packages/${{ matrix.package }}
+          breaking: ${{ inputs.breaking }}
+          osprey-pkg-version: v0.12.8
+
+  # A green publish means the registry accepted an intent. The run fails unless every package is live in the public
+  # catalog: scanned, approved and served.
+  live:
+    name: Every published package is live
+    needs: [plan, publish]
+    if: ${{ always() && needs.plan.outputs.packages != '[]' && needs.plan.outputs.packages != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 250
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fail unless the catalog serves a new release of every package
+        env:
+          BASELINE: ${{ needs.plan.outputs.baseline }}
+          PUBLISH: ${{ needs.publish.result }}
+        run: |
+          [ "$PUBLISH" = success ] || { echo "::error::the publish matrix concluded $PUBLISH"; exit 1; }
+          scripts/ci/package-live.sh wait "$BASELINE"

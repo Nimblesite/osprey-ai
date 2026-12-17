@@ -9,9 +9,9 @@ and the evaluation need.
 
 ## Run it
 
-`make -C src/toolchain/targets/macos qwen-server` rebuilds the compiler and runtime and serves the real
+`make qwen-server` rebuilds the compiler and runtime and serves the real
 weights on Metal (`qwen-server-quick` serves with the toolchain as built); in a
-second terminal, `make -C src/toolchain/targets/macos qwen-client` chats with it through the stock
+second terminal, `make qwen-client` chats with it through the stock
 `ollama` command (`OLLAMA_HOST=127.0.0.1:11435 ollama run qwen3.8:27b`), which
 needs only `/`, `/api/show` and `/api/chat` from this server. By hand:
 
@@ -29,11 +29,11 @@ startup with `model error: …` and exit code 1; nothing is served from a model
 that did not load. The runtime logs one structured line per request on stdout,
 and the process stops the listener and exits cleanly when its lifetime ends.
 
-That GGUF comes from `make -C src/toolchain/targets/llms qwen-pull`: it fetches the
+That GGUF comes from `make qwen-pull`: it fetches the
 pinned quant from `unsloth/Qwen3.8-27B-GGUF` into `~/.cache/osprey-llm/gguf`,
 resuming a partial download and checking its SHA-256 against Hugging Face's LFS
 metadata before the file is named `.gguf`. The baseline's other quants:
-`QWEN_QUANT=UD-Q5_K_M make -C src/toolchain/targets/llms qwen-pull` (also
+`QWEN_QUANT=UD-Q5_K_M make qwen-pull` (also
 `QWEN_QUANT=UD-IQ3_XXS`).
 
 ## What it serves
@@ -191,7 +191,7 @@ rather than passing silently. Pass lane names as arguments to narrow the run.
 
 ## Local coding tests with a Qwen judge
 
-`make -C src/toolchain/targets/llms qwen-pydantic` runs three protocol and three coding or judgement cases against a freshly launched **Osprey Qwen server with the real GGUF**. These tests are not registered in CI or the default client lanes. They reserve the local GPU; run them when no other model job is using it. Build the current compiler and runtime first, as for the server targets above.
+`make qwen-pydantic` runs three protocol and three coding or judgement cases against a freshly launched **Osprey Qwen server with the real GGUF**. These tests are not registered in CI or the default client lanes. They reserve the local GPU; run them when no other model job is using it. Build the current compiler and runtime first, as for the server targets above.
 
 The Python selected by `QWEN_PYTHON` needs the existing `httpx`, `ollama` and `openai` dependencies plus `pydantic-ai-slim[openai]==2.46.0` (install with `"$QWEN_PYTHON" -m pip install 'pydantic-ai-slim[openai]==2.46.0'`). The default is `~/.cache/osprey-llm/oracle-venv/bin/python`.
 

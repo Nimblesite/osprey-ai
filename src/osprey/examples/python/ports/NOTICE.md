@@ -12,4 +12,4 @@ These examples independently implement reduced versions of existing Python appli
 
 The upstream licenses above describe the reference applications. This review identified no reused expressive material requiring additional upstream license files in these examples. It does not relicense upstream code or transfer upstream copyrights to NIMBLESITE. Any future copying or adaptation of upstream implementation requires a new material review and preservation of the applicable original notices and license terms.
 
-Imported Osprey libraries retain their existing [package provenance and material-specific terms](../../../packages/README.md). Importing a port does not copy its reference repository into this directory. Their required notices remain with their respective package bundles.
+Imported Osprey libraries retain their existing [package provenance and material-specific terms](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/README.md). Importing a port does not copy its reference repository into this directory. Their required notices remain with their respective package bundles.

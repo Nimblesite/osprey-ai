@@ -10,7 +10,7 @@ hand-written JSON document. The pinned clients live in
 
 and pass memory backends as arguments (`gc`, `arc`) to narrow the run.
 Implements [LLM-API-OLLAMA], [LLM-API-OPENAI], [LLM-API-QUEUE] and
-[LLM-API-LIMIT] of docs/specs/applications/LocalCodingModel.md.
+[LLM-API-LIMIT] of docs/specs/local-coding-model.md.
 """
 import http.client
 import importlib.machinery

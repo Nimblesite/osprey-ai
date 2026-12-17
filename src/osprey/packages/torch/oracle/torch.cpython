@@ -3,7 +3,7 @@ gradient clipping and the autograd tape, all against real torch in float64.
 
 Writes src/osprey/packages/torch/tests/expected.py, which the suite compares the port
 against ([PORT-TEST-ORACLE], spec 0043). Run with the oracle virtualenv:
-`python -I src/osprey/packages/testing/oracle/oracle.cpython torch`. Every value here is computed by torch (or
+`python -I scripts/oracle/oracle.cpython torch`. Every value here is computed by torch (or
 by finite differences of torch's forward), never hand-typed.
 """
 from expected_module import write

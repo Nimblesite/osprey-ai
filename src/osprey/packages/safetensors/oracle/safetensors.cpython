@@ -2,7 +2,7 @@
 
 Writes src/osprey/packages/safetensors/tests/expected.py, which the suite compares the
 port against ([PORT-TEST-ORACLE], spec 0043). Run with the oracle virtualenv:
-`python -I src/osprey/packages/testing/oracle/oracle.cpython safetensors`.
+`python -I scripts/oracle/oracle.cpython safetensors`.
 """
 import json
 import os

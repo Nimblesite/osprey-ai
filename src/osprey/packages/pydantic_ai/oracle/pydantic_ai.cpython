@@ -12,7 +12,7 @@ an agent run on `TestModel`, a scripted multi-step tool-calling agent run on
 `OpenAIChatModel`, and exception messages. Deterministic. Run from the
 repository root with a Python that has pydantic-ai 2.46.0, openai and httpx:
 
-    python -I src/osprey/packages/testing/oracle/oracle.cpython pydantic_ai
+    python -I scripts/oracle/oracle.cpython pydantic_ai
 """
 
 from __future__ import annotations

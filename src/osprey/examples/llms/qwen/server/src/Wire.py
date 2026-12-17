@@ -5,7 +5,7 @@
 
 Every JSON read and write in the server happens here, so the protocol handlers
 work on typed records and never on `Json` values ([FLAVOR-PYTHON-BOUNDARY],
-docs/specs/ecosystem/0043-PythonFlavorPorts.md). Readers are total: a member
+docs/specs/python-ports.md). Readers are total: a member
 that is absent or of another kind reads as the empty value, and a request whose
 required members are absent is rejected by `decode` before a record exists.
 """

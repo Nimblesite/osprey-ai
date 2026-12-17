@@ -24,7 +24,7 @@ the template's `tojson` produced. `ToolJsonScan` scans a JSON argument against
 its own schema, so a nested object can only hold its declared properties, its
 enums, and values of their declared types.
 
-Implements [LLM-TOOL-CONSTRAIN] of docs/specs/applications/LocalCodingModel.md.
+Implements [LLM-TOOL-CONSTRAIN] of docs/specs/local-coding-model.md.
 """
 
 from qwen import ToolJsonScan

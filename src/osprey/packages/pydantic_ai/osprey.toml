@@ -10,5 +10,8 @@ license = "MIT"
 summary = "The pydantic-ai agent engine: messages, models, the OpenAI chat API, TestModel, direct requests and the tool-calling agent loop"
 keywords = ["language-models", "python-flavor"]
 
+[test-dependencies]
+"@osprey/testing" = { epoch = 1, min_release = 1 }
+
 [lints]
 unexampled-export = "deny"

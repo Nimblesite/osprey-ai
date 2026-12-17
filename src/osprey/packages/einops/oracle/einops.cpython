@@ -2,7 +2,7 @@
 
 Writes src/osprey/packages/einops/tests/expected.py, which the suite compares `Parsing`
 and `Recipe` against ([PORT-TEST-ORACLE], spec 0043). Run with the oracle
-virtualenv: `python -I src/osprey/packages/testing/oracle/oracle.cpython einops`.
+virtualenv: `python -I scripts/oracle/oracle.cpython einops`.
 
 Every case is computed by the real einops (0.8.2). Values are recorded as
 canonical `|`-separated strings (Osprey lists are homogeneous, so each field is

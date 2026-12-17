@@ -2,7 +2,7 @@
 """CPython oracle for the Qwen3.5 tool-call layer ([LLM-TOOL-PARSE]).
 
 Writes src/osprey/examples/llms/qwen/model/tests/expected_tools.py through the shared
-`src/osprey/packages/testing/oracle/expected_module.cpython` writer. Everything here comes from the real
+`scripts/oracle/expected_module.cpython` writer. Everything here comes from the real
 Qwen artifacts and the real `jsonschema` package:
 
 * the wire text of every tool call is rendered by the *unmodified* chat template
@@ -23,7 +23,7 @@ corpus.
 
 Run from the repository root with the oracle virtual environment:
 
-    python -I src/osprey/packages/testing/oracle/oracle.cpython tool_calls
+    python -I scripts/oracle/oracle.cpython tool_calls
 """
 from __future__ import annotations
 

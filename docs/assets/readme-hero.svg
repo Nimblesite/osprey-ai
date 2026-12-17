@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-label="Osprey AI: Python's AI packages, compiled by Osprey, on CPU and GPU">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1d33"/>
+      <stop offset="1" stop-color="#14365a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="300" rx="18" fill="url(#sky)"/>
+  <g fill="none" stroke="#3fb6ff" stroke-opacity="0.35" stroke-width="2">
+    <path d="M820 70 L920 40 L1020 90 L1120 50"/><path d="M820 150 L920 120 L1020 170 L1120 130"/>
+    <path d="M820 230 L920 200 L1020 250 L1120 210"/><path d="M820 70 L920 120 L1020 90 L1120 130"/>
+    <path d="M820 150 L920 200 L1020 170 L1120 210"/><path d="M820 150 L920 40 L1020 170 L1120 50"/>
+  </g>
+  <g fill="#ffb347">
+    <circle cx="820" cy="70" r="9"/><circle cx="820" cy="150" r="9"/><circle cx="820" cy="230" r="9"/>
+    <circle cx="920" cy="40" r="9"/><circle cx="920" cy="120" r="9"/><circle cx="920" cy="200" r="9"/>
+    <circle cx="1020" cy="90" r="9"/><circle cx="1020" cy="170" r="9"/><circle cx="1020" cy="250" r="9"/>
+    <circle cx="1120" cy="50" r="9"/><circle cx="1120" cy="130" r="9"/><circle cx="1120" cy="210" r="9"/>
+  </g>
+  <text x="70" y="135" font-family="Helvetica, Arial, sans-serif" font-size="68" font-weight="700" fill="#ffffff">Osprey AI</text>
+  <text x="72" y="190" font-family="Helvetica, Arial, sans-serif" font-size="27" fill="#cfe6ff">numpy, torch, transformers and pydantic-ai, ported to Osprey</text>
+  <text x="72" y="230" font-family="Helvetica, Arial, sans-serif" font-size="27" fill="#cfe6ff">GPT-2 and Qwen3.8 on the CPU, Metal and OpenCL</text>
+</svg>

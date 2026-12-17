@@ -18,7 +18,7 @@ This port exists because of the original project. It is not endorsed by Pydantic
 
 ## License scope
 
-No additional upstream software license is imposed based solely on the API name, behavior, output of an oracle, short compatibility diagnostics or the label “port”. No substantive shared implementation block was identified in the recorded comparison. The full-wheel comparison recorded in [source-audit.json](../source-audit.json) (15 local files against all 332 upstream modules) found zero matching 20-token windows, a longest shared normalised line run of two trivial pattern-match lines, and, outside the deliberately kept exception texts and configuration key identifiers, no shared string literal of 12 or more characters. A matching API does not establish either copying or independent authorship; review any future incorporation of upstream source or data separately.
+No additional upstream software license is imposed based solely on the API name, behavior, output of an oracle, short compatibility diagnostics or the label “port”. No substantive shared implementation block was identified in the recorded comparison. The full-wheel comparison recorded in [source-audit.json](https://github.com/Nimblesite/osprey/blob/main/src/osprey/packages/source-audit.json) (15 local files against all 332 upstream modules) found zero matching 20-token windows, a longest shared normalised line run of two trivial pattern-match lines, and, outside the deliberately kept exception texts and configuration key identifiers, no shared string literal of 12 or more characters. A matching API does not establish either copying or independent authorship; review any future incorporation of upstream source or data separately.
 
 ## Distribution
 

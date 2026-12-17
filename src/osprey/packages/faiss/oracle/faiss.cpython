@@ -2,7 +2,7 @@
 
 Computes every case with faiss-cpu 1.15.1 and writes
 src/osprey/packages/faiss/tests/expected.py ([PORT-TEST-ORACLE], spec 0043). Run with the
-oracle virtualenv: `python -I src/osprey/packages/testing/oracle/oracle.cpython faiss`.
+oracle virtualenv: `python -I scripts/oracle/oracle.cpython faiss`.
 
 Inputs are dyadic rationals (multiples of 1/16 in [-8, 8], d <= 64, n <= 200)
 so every squared L2 distance and inner product is an integer/256 below 2^24,

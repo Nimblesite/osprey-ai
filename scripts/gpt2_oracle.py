@@ -1,16 +1,15 @@
-#!/usr/bin/env python3
-"""Compile the actual flavor port and compare every tiny tensor to its oracle."""
-import argparse
+"""Compile the Python-flavor GPT-2 and compare every tiny tensor to its independent oracle (run by gpt2.py)."""
+
 import importlib.util
 import math
 import os
-from pathlib import Path
 import struct
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 PORT = ROOT / "src/osprey/examples/llms/gpt2/python"
 PROJECT = PORT / "check"  # the tracked check program over the self-contained modules
 MEMORIES = ("gc", "arc")
@@ -36,19 +35,31 @@ def vector(size, scale):
 
 def layer(module):
     w, q, m = module.WIDTH, module.QKV, module.MLP
-    return {"ln_1.weight": vector(w, 0.1), "ln_1.bias": vector(w, -0.05),
-            "attn.c_attn.weight": vector(w * q, 0.01), "attn.c_attn.bias": vector(q, -0.02),
-            "attn.c_proj.weight": vector(w * w, 0.02), "attn.c_proj.bias": vector(w, 0.03),
-            "ln_2.weight": vector(w, 0.2), "ln_2.bias": vector(w, -0.01),
-            "mlp.c_fc.weight": vector(w * m, 0.01), "mlp.c_fc.bias": vector(m, 0.02),
-            "mlp.c_proj.weight": vector(m * w, -0.01), "mlp.c_proj.bias": vector(w, 0.01)}
+    return {
+        "ln_1.weight": vector(w, 0.1),
+        "ln_1.bias": vector(w, -0.05),
+        "attn.c_attn.weight": vector(w * q, 0.01),
+        "attn.c_attn.bias": vector(q, -0.02),
+        "attn.c_proj.weight": vector(w * w, 0.02),
+        "attn.c_proj.bias": vector(w, 0.03),
+        "ln_2.weight": vector(w, 0.2),
+        "ln_2.bias": vector(w, -0.01),
+        "mlp.c_fc.weight": vector(w * m, 0.01),
+        "mlp.c_fc.bias": vector(m, 0.02),
+        "mlp.c_proj.weight": vector(m * w, -0.01),
+        "mlp.c_proj.bias": vector(w, 0.01),
+    }
 
 
 def expected(module):
     a, b, bias = vector(6, 0.25), vector(6, -0.125), vector(2, 0.1)
-    result = {"transpose": module.transpose(a, 2, 3), "matmul": module.matmul(a, b, 2, 3, 2),
-              "linear": module.linear(a, 2, 3, 2, b, bias), "residual": module.residual(a, b),
-              "gelu": [module.gelu(f32(f32(i - 3) / 2.0)) for i in range(7)]}
+    result = {
+        "transpose": module.transpose(a, 2, 3),
+        "matmul": module.matmul(a, b, 2, 3, 2),
+        "linear": module.linear(a, 2, 3, 2, b, bias),
+        "residual": module.residual(a, b),
+        "gelu": [module.gelu(f32(f32(i - 3) / 2.0)) for i in range(7)],
+    }
     for t in (1, 2, 3):
         x, qkv = vector(t * module.WIDTH, 0.25), vector(t * module.QKV, 0.125)
         result[f"norm{t}"] = module.layer_norm(x, t, vector(module.WIDTH, 0.1), vector(module.WIDTH, -0.05))
@@ -86,7 +97,7 @@ def compare(actual, wanted, device):
     for name, values in wanted.items():
         if len(actual[name]) != len(values):
             raise AssertionError(f"{name}: wrong shape")
-        for index, (received, value) in enumerate(zip(actual[name], values)):
+        for index, (received, value) in enumerate(zip(actual[name], values, strict=True)):
             exact = device == "host" or not transcendental(name)
             equal = received == value if exact else math.isclose(received, value, rel_tol=0.0, abs_tol=1e-9)
             if not equal:
@@ -95,8 +106,9 @@ def compare(actual, wanted, device):
 
 def transcendental(name):
     # [PORT-TEST-ORACLE]: only values downstream of exp/tanh use the 1e-9 bound.
-    return name == "gelu" or name.startswith(("probs", "attention")) or name in {
-        "block.probs", "block.a", "block.x2", "block.h2", "block.f", "block.u", "block.y"}
+    return (
+        name == "gelu" or name.startswith(("probs", "attention")) or name in {"block.probs", "block.a", "block.x2", "block.h2", "block.f", "block.u", "block.y"}
+    )
 
 
 def check_binary(binary, wanted, memory, backend, device):
@@ -129,21 +141,15 @@ def compile_memory(compiler, directory, memory):
 def check_matrix(compiler, directory, wanted, device):
     with ThreadPoolExecutor(max_workers=len(MEMORIES)) as pool:
         binaries = list(pool.map(lambda memory: compile_memory(compiler, directory, memory), MEMORIES))
-    jobs = [(binary, memory, backend) for binary, memory in zip(binaries, MEMORIES) for backend in ("lists", "gpu")]
+    jobs = [(binary, memory, backend) for binary, memory in zip(binaries, MEMORIES, strict=True) for backend in ("lists", "gpu")]
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         list(pool.map(lambda job: check_binary(job[0], wanted, job[1], job[2], device), jobs))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--compiler", type=Path, required=True)
-    parser.add_argument("--device", default="host", choices=("host", "metal", "opencl", "auto"))
-    args = parser.parse_args()
+def check(compiler, device):
+    """Raise AssertionError unless every element of all 24 tensors matches under both handlers and both memory modes."""
     wanted = expected(reference())
+    if len(wanted) != 24:
+        raise AssertionError(f"the reference has {len(wanted)} tensors, not 24")
     with tempfile.TemporaryDirectory(prefix="osprey-python-gpt2-", dir=ROOT / "target") as temporary:
-        check_matrix(args.compiler.resolve(), Path(temporary), wanted, args.device)
-    print(f"matched {len(wanted)} complete tensors across both handlers and GC/ARC memory modes")
-
-
-if __name__ == "__main__":
-    main()
+        check_matrix(compiler, Path(temporary), wanted, device)

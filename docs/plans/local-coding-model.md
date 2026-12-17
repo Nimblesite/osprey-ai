@@ -2,9 +2,9 @@
 
 **Open issues:** [#375](https://github.com/Nimblesite/osprey/issues/375) Qwen prefill: cold 3.9K prompt takes 359 s
 
-Goal: Qwen3.8-27B runs from the pinned GGUF through Osprey at the spec's speed, prompt-rate and memory gates, is served on port 11435 behind the Ollama and OpenAI routes, and [Osprey Native's agent](https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/examples/agent) completes real coding and MCP tasks on it. Contract: [LocalCodingModel](../../specs/applications/LocalCodingModel.md) (every rule, design and gate below), [OspreyAgent](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/applications/OspreyAgent.md), [PythonFlavorPorts](../../specs/ecosystem/0043-PythonFlavorPorts.md), [GPUComputation](../../specs/runtime/0034-GPUComputation.md) and [HTTP](../../specs/runtime/0014-HTTP.md). Depends on [the sized numeric types plan](gpu-and-sized-numerics.md) (its forced-Metal gate before storage and speed work), [the targets plan](compile-targets-and-code-generation.md) (kernel fusion, a speed lever) and [the memory safety plan](../safety/memory-safety-and-compile-time-ownership.md#runtime-hardening) (the `GpuState` fix is a compiler change under it).
+Goal: Qwen3.8-27B runs from the pinned GGUF through Osprey at the spec's speed, prompt-rate and memory gates, is served on port 11435 behind the Ollama and OpenAI routes, and [Osprey Native's agent](https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/examples/agent) completes real coding and MCP tasks on it. Contract: [LocalCodingModel](../specs/local-coding-model.md) (every rule, design and gate below), [OspreyAgent](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/applications/OspreyAgent.md), [PythonFlavorPorts](../specs/python-ports.md), [GPUComputation](https://github.com/Nimblesite/osprey/blob/main/docs/specs/runtime/0034-GPUComputation.md) and [HTTP](https://github.com/Nimblesite/osprey/blob/main/docs/specs/runtime/0014-HTTP.md). Depends on [the sized numeric types plan](https://github.com/Nimblesite/osprey/blob/main/docs/plans/targets/gpu-and-sized-numerics.md) (its forced-Metal gate before storage and speed work), [the targets plan](https://github.com/Nimblesite/osprey/blob/main/docs/plans/targets/compile-targets-and-code-generation.md) (kernel fusion, a speed lever) and [the memory safety plan](https://github.com/Nimblesite/osprey/blob/main/docs/plans/safety/memory-safety-and-compile-time-ownership.md#runtime-hardening) (the `GpuState` fix is a compiler change under it).
 
-Each item closes with a named test or a dated receipt in `target/local-coding-model/runs/`. `OSPREY_GPU` defaults to the host, so a device claim needs `OSPREY_GPU=metal` on the command and a receipt showing completed dispatches. CI runs the tiny checkpoint only (`test-qwen-gc`, `test-qwen-arc`) and never downloads real weights; real weights, the comparisons and the evaluation run locally.
+Each item closes with a named test or a dated receipt in `target/local-coding-model/runs/`. `OSPREY_GPU` defaults to the host, so a device claim needs `OSPREY_GPU=metal` on the command and a receipt showing completed dispatches. CI runs the tiny checkpoint only (`scripts/test.py`) and never downloads real weights; real weights, the comparisons and the evaluation run locally.
 
 ## Baseline `[LLM-BASELINE]`
 
@@ -30,7 +30,7 @@ Each item closes with a named test or a dated receipt in `target/local-coding-mo
 
 ## Model checks and CI `[LLM-MODEL-ORACLE]`
 
-- [ ] A required CI lane that runs the tiny checkpoint with `OSPREY_GPU=metal` and fails if no dispatch completes. It needs a self-hosted or paid macOS GPU runner, an owner's spend decision; the local lane is `make -C src/toolchain/targets/macos/tests qwen-headless`.
+- [ ] A required CI lane that runs the tiny checkpoint with `OSPREY_GPU=metal` and fails if no dispatch completes. It needs a self-hosted or paid macOS GPU runner, an owner's spend decision; the local lane is `make _qwen-metal`.
 - [ ] The remaining permutation of the tiny-checkpoint checks in `model/src/*.py` ([LLM-MODEL-DELTANET], [LLM-MODEL-ATTENTION], [LLM-MODEL-ROPE], [LLM-MODEL-CACHE]) is `float16` KV, measured by the 64K drift item above.
 
 ## Platform kernels `[LLM-KERNELS-STATIC]`
@@ -54,7 +54,7 @@ Each item closes with a named test or a dated receipt in `target/local-coding-mo
 
 ## Evaluation and release `[LLM-ACCEPT]`
 
-- [ ] Run `eval/` through pi and the `@osprey/pydantic-ai` coding agent against Osprey and the baseline: `make -C src/toolchain/targets/llms qwen-pydantic` (local only, no CI registration) and the Agent-window lane. pi completed a tool loop against a local HTTP fixture; the real-weight conversations and the full corpus runs remain open, against both servers.
+- [ ] Run `eval/` through pi and the `@osprey/pydantic-ai` coding agent against Osprey and the baseline: `make qwen-pydantic` (local only, no CI registration) and the Agent-window lane. pi completed a tool loop against a local HTTP fixture; the real-weight conversations and the full corpus runs remain open, against both servers.
 - [ ] (verify) The 2026-11-08 local lane receipts under `target/logs/plan0049/qwen-ui/` (26 preflight, 74 live and 33 replay UI steps; the six Pydantic AI cases on real Qwen) are no longer on disk, and the direct Qwen judge timed out at 300 s on the 3,776-token prompt. Re-run both lanes on real Qwen and put every number in the dated report.
 - [ ] Multi-hour soak: no leak, stable RSS, clean ARC exit.
 - [ ] README, the spec's status line and a dated report with every measurement: baseline, speed, prompt rate, memory, and the 30-task pass rate within 1 of Ollama's with no schema-invalid tool call reaching a harness.

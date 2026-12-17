@@ -1,6 +1,16 @@
-*.gguf filter=lfs diff=lfs merge=lfs -text
+* text=auto eol=lf
+
+# The notices keep their upstream bytes: license-audit.json pins each file's SHA-256.
+src/osprey/packages/**/LICENSES/** -text
+# Media and tensors live in Git LFS.
 *.safetensors filter=lfs diff=lfs merge=lfs -text
+*.gguf filter=lfs diff=lfs merge=lfs -text
+*.npz filter=lfs diff=lfs merge=lfs -text
 *.png filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
 *.gif filter=lfs diff=lfs merge=lfs -text
 *.webp filter=lfs diff=lfs merge=lfs -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text
+*.webm filter=lfs diff=lfs merge=lfs -text
+*.mov filter=lfs diff=lfs merge=lfs -text

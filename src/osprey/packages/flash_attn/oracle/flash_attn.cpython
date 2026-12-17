@@ -7,7 +7,7 @@ GQA head mapping and the log-sum-exp. Causal masking is bottom-right aligned exa
 like flash-attn 2.1+ when seqlen_q != seqlen_k. Writes src/osprey/packages/flash_attn/tests/
 expected.py, which the suite compares the online-softmax tiled pass against
 ([PORT-TEST-ORACLE], spec 0043). Run with the oracle virtualenv:
-`python -I src/osprey/packages/testing/oracle/oracle.cpython flash_attn`.
+`python -I scripts/oracle/oracle.cpython flash_attn`.
 """
 import math
 import os

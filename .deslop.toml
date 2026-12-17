@@ -1,0 +1,16 @@
+# Deslop duplication gate (https://deslop.live/docs/for-ai/): `make lint` fails above this ceiling, which only goes down.
+# 2026-12-18: deslop 0.41.0 measured 4.4% (2,814 of 63,731 lines).
+[threshold]
+max_duplication_percent = 4.5
+
+# Written by the oracles and table generators, never by hand.
+[defaults]
+exclude = [
+  "target/**",
+  "src/osprey/**/tests/expected*.py",
+  "src/osprey/packages/tiktoken/src/tables.py",
+  "src/osprey/packages/tokenizers/src/Category.py",
+  "src/osprey/packages/tokenizers/src/NfcData.py",
+  "src/osprey/packages/jinja2/**",
+  "src/osprey/packages/testing/**",
+]

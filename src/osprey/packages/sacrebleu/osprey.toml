@@ -10,5 +10,8 @@ license = "MIT"
 summary = "BLEU and chrF evaluation metrics with sacrebleu's 13a tokenizer"
 keywords = ["natural-language-processing", "python-flavor", "testing-and-evaluation"]
 
+[test-dependencies]
+"@osprey/testing" = { epoch = 1, min_release = 1 }
+
 [lints]
 unexampled-export = "deny"

@@ -2,7 +2,7 @@
 
 Writes src/osprey/packages/scipy/tests/expected.py, which the suite compares the port's
 `scipy.Special` functions against ([PORT-TEST-ORACLE], spec 0043). Run with the
-oracle virtualenv: `python -I src/osprey/packages/testing/oracle/oracle.cpython scipy`.
+oracle virtualenv: `python -I scripts/oracle/oracle.cpython scipy`.
 """
 import math
 

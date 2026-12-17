@@ -1,7 +1,7 @@
 """CPython oracle for @osprey/rouge_score: RougeScorer and Porter-stemmer values.
 
 Writes src/osprey/packages/rouge_score/tests/expected.py. Run with the oracle virtualenv:
-`python -I src/osprey/packages/testing/oracle/oracle.cpython rouge_score`.
+`python -I scripts/oracle/oracle.cpython rouge_score`.
 """
 
 from expected_module import write

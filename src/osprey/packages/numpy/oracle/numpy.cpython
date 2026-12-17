@@ -3,7 +3,7 @@ compares against.
 
 Computes each case with the real numpy 2.5.4 and writes src/osprey/packages/numpy/tests/
 expected.py ([PORT-TEST-ORACLE], spec 0043). Run with the oracle virtualenv:
-`python -I src/osprey/packages/testing/oracle/oracle.cpython numpy`. Osprey lists are homogeneous, so every
+`python -I scripts/oracle/oracle.cpython numpy`. Osprey lists are homogeneous, so every
 field (values, shapes, axes, indices) is written as its own parallel constant:
 floats with floats, ints with ints. Non-finite floats are written as repr
 strings and decoded by the suite with `testing.Check.float_of`.

@@ -13,7 +13,7 @@ text the format can carry; every other argument is written as the JSON literal
 `items`, `properties`, `required` and `additionalProperties`.
 
 Implements [LLM-TOOL-PARSE] and the schema half of [LLM-TOOL-REPAIR] of
-docs/specs/applications/LocalCodingModel.md. A violation names the JSON Schema
+docs/specs/local-coding-model.md. A violation names the JSON Schema
 keyword and the instance path as `keyword@path`, the pair `jsonschema` reports,
 so the suite compares the port with the real package case by case.
 

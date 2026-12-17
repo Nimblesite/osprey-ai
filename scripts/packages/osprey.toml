@@ -1,0 +1,9 @@
+# The Osprey packages this repository takes from the registry, pinned by osprey.lock and laid into
+# src/osprey/packages (gitignored) by scripts/osprey-packages.sh [REPO-SPLIT-DISTRIBUTION].
+[project]
+name = "osprey_ai_packages"
+source_roots = []
+
+[dependencies]
+"@osprey/jinja2" = { epoch = 1, min_release = 1 }
+"@osprey/testing" = { epoch = 1, min_release = 1 }

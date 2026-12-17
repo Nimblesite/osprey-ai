@@ -3,7 +3,7 @@ selection over array-likes (lists), compared against scikit-learn.
 
 Writes src/osprey/packages/sklearn/tests/expected.py, which the suite compares the port
 against ([PORT-TEST-ORACLE], spec 0043). Run with the oracle virtualenv:
-`python -I src/osprey/packages/testing/oracle/oracle.cpython sklearn`.
+`python -I scripts/oracle/oracle.cpython sklearn`.
 """
 import os
 import pickle

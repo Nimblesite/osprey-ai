@@ -2,7 +2,7 @@
 when `OSPREY_QWEN_GGUF` names the GGUF; otherwise the harness prints a named skip for
 each. Loaded by `clients.cpython`, which owns the fixture-table cases and `main`.
 Implements [LLM-API-OLLAMA], [LLM-API-OPENAI], [LLM-API-LIMIT], [LLM-TOOL-CONSTRAIN] and
-[LLM-CACHE-CHECKPOINT] and [LLM-API-QUEUE] of docs/specs/applications/LocalCodingModel.md on the mapped weights.
+[LLM-CACHE-CHECKPOINT] and [LLM-API-QUEUE] of docs/specs/local-coding-model.md on the mapped weights.
 """
 import json
 import socket

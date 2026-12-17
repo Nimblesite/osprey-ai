@@ -1,0 +1,26 @@
+# Agent and editor state
+.deslop/
+.commandtree/
+.too_many_cooks/
+.playwright-mcp/
+.DS_Store
+.env
+.env.*
+
+# Everything the build, the tests and the compiler write
+/target/
+__pycache__/
+*.pyc
+.venv/
+.osprey/
+
+# Laid from the registry by scripts/osprey-packages.sh, never edited here
+/src/osprey/packages/jinja2/
+/src/osprey/packages/testing/
+/src/osprey/packages/.lock
+
+# Published checkpoints: `make gpt2` and `make qwen-pull` download them
+/src/osprey/examples/llms/gpt2/weights/
+*.gguf
+!**/fixtures/*.gguf
+*.part
