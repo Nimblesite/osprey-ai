@@ -75,11 +75,11 @@ pydantic==2.14.4
     #   openai
     #   pydantic-ai-slim
     #   pydantic-graph
-pydantic-ai-slim==2.46.0
+pydantic-ai-slim==2.81.0
     # via -r /tmp/q.in
 pydantic-core==2.50.5
     # via pydantic
-pydantic-graph==2.46.0
+pydantic-graph==2.81.0
     # via pydantic-ai-slim
 referencing==0.37.0
     # via
