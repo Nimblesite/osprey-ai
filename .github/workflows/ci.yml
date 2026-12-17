@@ -57,8 +57,10 @@ jobs:
       - *checkout
       - *tools
       - *uv
+      # osprey#665: the compiler builds Qwen's 3.4 MB oracle tables inline in one 395k-line main, which Xcode 26's
+      # clang 17 takes over 4 minutes to optimise, so Qwen runs on Linux only until that ships fixed.
       - name: Every suite
-        run: make setup && python3 scripts/test.py --compiler "$(scripts/osprey-compiler.sh)" && python3 scripts/gpt2.py --compiler "$(scripts/osprey-compiler.sh)"
+        run: make setup && python3 scripts/test.py --compiler "$(scripts/osprey-compiler.sh)" ${{ runner.os == 'macOS' && '--skip qwen' || '' }} && python3 scripts/gpt2.py --compiler "$(scripts/osprey-compiler.sh)"
       - name: The Qwen server's clients, and its download
         run: make _qwen-clients _qwen-pull-test
       - if: runner.os == 'Linux'
