@@ -116,10 +116,10 @@ def agree(compiler: Path, stdin: str, device: str, begins: str, holds: str = "")
     return problems + ([] if python.stdout.startswith(begins) and holds in python.stdout else [f"unexpected output {python.stdout!r}"])
 
 
-def checks(compiler: Path) -> list[tuple[str, object]]:
+def checks(compiler: Path, devices: list[str]) -> list[tuple[str, object]]:
     handlers = [("Cpu", "onLists", "osp"), ("Cpu", "on_lists", "py"), ("Gpu", "onGpu", "osp"), ("Gpu", "on_gpu", "py")]
     return [
-        *((f"gpt2/oracle [{device}]", partial(oracle, compiler, device)) for device in ["host", *DEVICES]),
+        *((f"gpt2/oracle [{device}]", partial(oracle, compiler, device)) for device in ["host", *devices]),
         *((f"gpt2/{module} handler [{flavor}]", partial(handler, compiler, module, name, flavor)) for module, name, flavor in handlers),
         *((f"gpt2/device forms [{name}]", partial(device_forms, compiler, name)) for name in ("generate", "train", "python/generate")),
         ("gpt2/float32 maximum", lambda: printed(run(compiler, project("maximum", cases.MAXIMUM), CPU), "1.25 1\n")),
@@ -133,12 +133,12 @@ def checks(compiler: Path) -> list[tuple[str, object]]:
     ]
 
 
-def parity(compiler: Path) -> list[tuple[str, object]]:
+def parity(compiler: Path, devices: list[str]) -> list[tuple[str, object]]:
     france = "The capital of France is\n20\ngpu\n"
     return [
         *(
             (f"gpt2/parity [{device}]", partial(agree, compiler, france, device, f"gpt2 (124M) on {device}", "\ngenerated 20 tokens\n"))
-            for device in ["host", *DEVICES]
+            for device in ["host", *devices]
         ),
         ("gpt2/parity [lists]", partial(agree, compiler, "Melbourne is the capital of\n1\nlists\n", "host", "gpt2 (124M) on lists")),
     ]
@@ -148,10 +148,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--compiler", type=Path, required=True)
     parser.add_argument("--weights", action="store_true")
+    parser.add_argument("--devices", nargs="*", default=DEVICES, choices=DEVICES, help="GPU devices beside the host (default: all here)")
     args = parser.parse_args()
     WORK.mkdir(parents=True, exist_ok=True)
     compiler = args.compiler.resolve()
-    return 1 if suites.run_all(parity(compiler) if args.weights else checks(compiler), 1 if args.weights else 4) else 0
+    return 1 if suites.run_all(parity(compiler, args.devices) if args.weights else checks(compiler, args.devices), 1 if args.weights else 4) else 0
 
 
 if __name__ == "__main__":
