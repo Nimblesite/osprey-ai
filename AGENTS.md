@@ -32,7 +32,9 @@
 
 ## 🤝 Workflow
 - 🏷️ TMC names = repo + harness + number (`OspreyAIClaude1`)
-- 🚢 Only the holder of the TMC lock `branch:<name>` pushes. ❌ subagents, linked worktrees, git hooks
+- 🚢 **One pusher:** only the holder of the TMC lock `captain:osprey-ai` pushes (`/submit-pr`); everyone else commits locally and sends it the SHA. ❌ subagents, linked worktrees, git hooks
+- 🔄 **[TMC-SYNC]:** read TMC every turn and at least every 5 minutes (a loop, also while waiting on CI). Your `plan` says `<skill> <step>: <what> @ <SHA>`; on finishing a step send the captain `STEP <skill>/<step> <name> PASS|FAIL|DONE @ <SHA>`. The captain's plan is the process state (`current_task` = `<step> | open: <jobs> | next: <step>`); joining mid-way → claim an `open:` job and start. Only the captain moves the group on with `GO <skill>/<step> @ <SHA>`
+- 🤖 Legwork → pi: ALWAYS `zai/glm-5.4`. You launched it, you own its output: fix whatever it breaks
 - 📦 Packages publish only through `publish-packages.yml` from `main` ([PORT-PUBLISH]); ❌ from a laptop
 - 🙅 Never commit as co-author
 - 📈 Leave it better: more coverage, less code, faster CI, docs that match the code
