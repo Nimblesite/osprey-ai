@@ -28,7 +28,7 @@ from tokenizers.HfJson import load_qwen_tokenizer
 from tokenizers import GgufVocab, NfcData
 from tokenizers.Models import BpeModel, build_bpe, bpe_tokenize, Token as ModelToken
 from tokenizers.Nfc import HANGUL_SBASE, HANGUL_SCOUNT, canonical_order, combining_class, compose, composite, decompose, decompose_cp, nfc_cps, nfc_text, nfd_cps, nfd_text
-from tokenizers.PreTokenizers import BYTE_CHARS, QWEN_PATTERN, byte_of_char, bytelevel_piece, bytelevel_raw, bytelevel_text, qwen_piece_len, qwen_pretokenize, qwen_split
+from tokenizers.PreTokenizers import BYTE_CHARS, QWEN_PATTERN, byte_of_char, bytelevel_piece, bytelevel_raw, bytelevel_text, qwen_piece_len, qwen_pretokenize, qwen_split, scan_run
 from tokenizers.Decoders import bytelevel_decode
 from tokenizers.Tokenizer import AddedToken, QwenTokenizer, qwen_decode, qwen_encode
 from tokenizers.Unicode import (
@@ -535,12 +535,11 @@ def qwen_cases():
 
 
 def qwen_long_case(tok):
-    """[LLM-TOKENIZER] A long prompt: 8,000 copies of one row, 264,000 bytes, encode to
-    that row's ids 8,000 times over and decode back to the text. The length is the
-    regression: a per-character recursion overflowed the stack on an 8K-token prompt,
-    and a run scan that read the whole rest of the text for every token takes longer
-    here than the suite's timeout."""
-    copies = 8000
+    """[LLM-TOKENIZER] A prompt the size of a source file: 2,000 copies of one row,
+    66,000 bytes, encode to that row's ids 2,000 times over and decode back to the
+    text. A per-character recursion overflowed the stack here (an 8K-token prompt
+    crashed the Qwen runner), so the length is the regression."""
+    copies = 2000
     row = ats(Expected.QWEN_INPUTS, 3)
     text = join(toList(map(range(copies), lambda _: row)), "")
     want = fold(range(copies), [], lambda acc, _: listConcat(acc, atl(Expected.QWEN_IDS, 3)))
@@ -730,6 +729,21 @@ def qwen_added_requires_boundaries(tok, id):
             return Check.failed("qwen.added.single_word", message)
 
 
+def qwen_scan_reads():
+    """[LLM-TOKENIZER] A run costs its own length, never the length of the text after
+    it: the characters read, counted, for runs of letters before 4,000 more words."""
+    tail = join(toList(map(range(4000), lambda _: " a")), "")
+    return concat_all(mapList([1, 15, 16, 17, 48, 49, 1000], lambda size: scan_read(size, join(toList(map(range(size), lambda _: "x")), "") + tail)))
+
+
+def scan_read(size, text):
+    run = scan_run(norm_of(text), 0, 1)
+    return [
+        Check.equal(f"qwen.scan.{size}.count", run.count, size),
+        Check.truth(f"qwen.scan.{size}.read", run.read <= 4 * size + 16, f"read {run.read} characters for a run of {size}"),
+    ]
+
+
 def qwen_public_boundaries():
     names = ["qwen.contraction.re", "qwen.contraction.ve", "qwen.contraction.ll"]
     contractions = ["'RE", "'ve", "'Ll"]
@@ -741,7 +755,7 @@ def qwen_public_boundaries():
 def all_cases():
     """Every suite case, grouped by pipeline layer."""
     splits = each(len(Expected.SPLIT_INPUTS), [], split_oracle_case)
-    return concat_all([encode_cases(), pretokenizer_cases(), normalizer_cases(), direct_cases(), utf8_cases(), nfc_cases(), qwen_cases(), splits, byte_boundaries(), qwen_error_boundaries(), qwen_added_boundaries(), qwen_public_boundaries()])
+    return concat_all([encode_cases(), pretokenizer_cases(), normalizer_cases(), direct_cases(), utf8_cases(), nfc_cases(), qwen_cases(), splits, byte_boundaries(), qwen_error_boundaries(), qwen_added_boundaries(), qwen_public_boundaries(), qwen_scan_reads()])
 
 
 def main():

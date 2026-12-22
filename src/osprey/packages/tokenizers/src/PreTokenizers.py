@@ -19,7 +19,7 @@ __all__ = [
     "bert_pretokenize", "whitespace_pretokenize", "whitespace_split",
     "punctuation_pretokenize", "digits_pretokenize", "char_delimiter_split",
     "metaspace_pretokenize", "META_CP",
-    "QWEN_PATTERN", "qwen_split", "qwen_piece_len", "qwen_pretokenize",
+    "QWEN_PATTERN", "qwen_split", "qwen_piece_len", "qwen_pretokenize", "scan_run",
     "bytelevel_piece", "bytelevel_text", "bytelevel_raw", "byte_of_char", "BYTE_CHARS",
 ]
 
@@ -572,8 +572,9 @@ def in_class(cp, kind):
 
 
 class Run:
-    """A greedy run count: how many characters matched, and whether the run ended."""
+    """A greedy run: how many characters matched, how many were read, and whether it ended."""
     count: int
+    read: int
     done: bool
 
 
@@ -583,28 +584,54 @@ FIRST_WINDOW = 16
 
 def count_while(n, i, kind):
     """The length of the maximal run from i of characters in `kind`."""
-    return count_windows(n, i, kind, FIRST_WINDOW)
+    return scan_run(n, i, kind).count
 
 
-def count_windows(n, i, kind, size):
+def scan_run(n, i, kind):
+    """The maximal run from i of characters in `kind` (1 is letters and marks),
+    with how many characters finding it read: at most a few times its own length.
+
+    # Examples
+    ```osprey
+    from tokenizers import Normalizers
+
+    def show():
+        run = scan_run(Normalizers.norm_of("two words"), 0, 1)
+        print(f"{run.count} {run.read}")
+
+    match attempt(show):
+        case Success(_):
+            pass
+        case Error(message=e):
+            print(e)
+    ```
+    ```output
+    3 9
+    ```
+    """
+    return scan_windows(n, i, kind, FIRST_WINDOW)
+
+
+def scan_windows(n, i, kind, size):
     """The run from i, read in windows that double while it goes on: a `fold`
     cannot stop early, so one over the whole rest of the text made every token
     cost the length of the text. Doubling keeps the recursion logarithmic."""
     stop = i + size if i + size < len(n.chars) else len(n.chars)
-    run = fold(range(i, stop), Run(count=0, done=False), lambda acc, k: count_step(n, acc, k, kind))
+    run = fold(range(i, stop), Run(count=0, read=0, done=False), lambda acc, k: count_step(n, acc, k, kind))
     if run.done or stop == len(n.chars):
-        return run.count
+        return run
     else:
-        return run.count + count_windows(n, stop, kind, size * 2)
+        rest = scan_windows(n, stop, kind, size * 2)
+        return Run(count=run.count + rest.count, read=run.read + rest.read, done=rest.done)
 
 
 def count_step(n, acc, k, kind):
     if acc.done:
-        return acc
+        return Run(count=acc.count, read=acc.read + 1, done=True)
     elif in_class(char_at(n, k), kind):
-        return Run(count=acc.count + 1, done=False)
+        return Run(count=acc.count + 1, read=acc.read + 1, done=False)
     else:
-        return Run(count=acc.count, done=True)
+        return Run(count=acc.count, read=acc.read + 1, done=True)
 
 
 def newline_alt_len(n, i):
