@@ -18,6 +18,10 @@ TIMEOUT = 600
 COVERAGE_SUMMARY_LINES = 2
 
 
+SLOWEST = ("faiss", "gguf", "tokenizers", "tiktoken", "qwen")
+"""Suites that take longest to build and run. They start first, so none is left running alone at the end."""
+
+
 def packages() -> list[str]:
     return sorted(path.parent.name for path in PACKAGES.glob("*/osprey.toml") if path.parent.name not in LAID)
 

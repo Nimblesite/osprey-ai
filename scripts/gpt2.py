@@ -28,6 +28,8 @@ PORT = GPT2 / "python"
 WORK = suites.ROOT / "target/gpt2-checks"
 FIXTURE = Path(__file__).resolve().parent / "fixtures/transformer.safetensors"
 DEVICES = ["metal", "opencl"] if sys.platform == "darwin" else []
+ABSENT = {"opencl": "osprey_matmul32: OpenCL: "}
+"""What a machine without the device answers. CI's runners have no OpenCL GPU, so there it must fail loudly."""
 CPU = "host" if sys.platform != "darwin" else "metal"
 
 
@@ -90,10 +92,10 @@ def device_forms(compiler: Path, program: str) -> list[str]:
     return problems + (["a kernel has no device form"] if "@osprey_gpu_declined" in ir else [])
 
 
-def failed_dispatch(compiler: Path) -> list[str]:
-    """[FAILURE-EXPLICIT] A failed product stops the run with the runtime's reason, never an empty matrix."""
-    result = run(compiler, project("failure", cases.FAILED_DISPATCH), "invalid")
-    stopped = result.stdout.startswith("gpu: device selection: unknown backend") and result.stdout.count("\n") == 1
+def failed_dispatch(compiler: Path, device: str, reason: str) -> list[str]:
+    """[FAILURE-EXPLICIT] A failed product stops the run with the runtime's reason, never an empty matrix or no output."""
+    result = run(compiler, project(f"failure_{device}", cases.FAILED_DISPATCH), device)
+    stopped = result.stdout.startswith(reason) and result.stdout.count("\n") == 1
     return [] if result.returncode == 0 and stopped else [f"exit {result.returncode}, printed {result.stdout!r}\n{result.stderr[-2000:]}"]
 
 
@@ -123,7 +125,8 @@ def checks(compiler: Path, devices: list[str]) -> list[tuple[str, object]]:
         *((f"gpt2/{module} handler [{flavor}]", partial(handler, compiler, module, name, flavor)) for module, name, flavor in handlers),
         *((f"gpt2/device forms [{name}]", partial(device_forms, compiler, name)) for name in ("generate", "train", "python/generate")),
         ("gpt2/float32 maximum", lambda: printed(run(compiler, project("maximum", cases.MAXIMUM), CPU), "1.25 1\n")),
-        ("gpt2/failed dispatch", partial(failed_dispatch, compiler)),
+        ("gpt2/failed dispatch", partial(failed_dispatch, compiler, "invalid", "gpu: device selection: unknown backend")),
+        *((f"gpt2/absent device [{device}]", partial(failed_dispatch, compiler, device, reason)) for device, reason in ABSENT.items() if device not in devices),
         ("gpt2/arithmetic faults", lambda: printed(run(compiler, project("arithmetic", cases.ARITHMETIC_FAULTS), "host"), cases.ARITHMETIC_REPORT)),
         ("gpt2/only Python sources", only_python),
         (
@@ -140,7 +143,7 @@ def parity(compiler: Path, devices: list[str]) -> list[tuple[str, object]]:
             (f"gpt2/parity [{device}]", partial(agree, compiler, france, device, f"gpt2 (124M) on {device}", "\ngenerated 20 tokens\n"))
             for device in ["host", *devices]
         ),
-        ("gpt2/parity [lists]", partial(agree, compiler, "Melbourne is the capital of\n1\nlists\n", "host", "gpt2 (124M) on lists")),
+        ("gpt2/parity [lists]", partial(agree, compiler, "Melbourne is the capital of\n1\nlists\n", "host", "gpt2 (124M) on lists", "\ngenerated 1 tokens\n")),
     ]
 
 

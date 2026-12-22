@@ -34,7 +34,7 @@ def jobs(compiler: Path, only: list[str], skip: list[str], device: str) -> list[
         for memory in suites.MEMORIES:
             report = COVERAGE / f"{name}.json" if kind == "packages" and memory == "gc" else None
             found.append((f"{kind}/{name} [{memory}]", partial(suites.run, compiler, suites.suite(kind, name), memory, report, device)))
-    return found
+    return sorted(found, key=lambda job: job[0].split("/")[1].split()[0] not in suites.SLOWEST)
 
 
 def main() -> int:

@@ -446,6 +446,10 @@ def qwen_corpus():
         "a<tts_text_bos>b<|im_start|>c",
         "İstanbul ẞtraße ǅ Ǆ",
         "\t\x7f control \x85 and mixed",
+        # Runs of each class that stop just before, on and after the scanner's window edges (16, then 48).
+        "x" * 15 + "1" + "y" * 16 + "2" + "z" * 17 + "3" + "w" * 47 + "4" + "v" * 48 + "5" + "u" * 49,
+        "!" * 15 + "a" + "#" * 16 + "b" + "=" * 17 + "c" + "-" * 47 + "d" + "*" * 48 + "\n" * 17 + "e" + "/" * 49,
+        " " * 15 + "a" + " " * 16 + "b" + " " * 17 + "c" + " " * 48 + "d" + " " * 49 + "\n" * 16 + "e\n" + " " * 48,
     ]
 
 
