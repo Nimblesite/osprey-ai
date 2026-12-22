@@ -62,6 +62,8 @@
   <tr><td><code>make help</code></td><td>Every target</td></tr>
 </table>
 
+<p>To work on this repository from your phone or the web, set up its Claude cloud environment once: <a href="CLOUD-SETUP.md">CLOUD-SETUP.md</a>.</p>
+
 <p>GitHub CI runs three phases once each: lint; the tests with coverage on Linux and macOS, plus GPT-2's checkpoint parity; then the coverage gate. Packages publish to the registry only from <code>main</code>, through <a href=".github/workflows/publish-packages.yml">publish-packages.yml</a>.</p>
 
 <h2>Where this came from</h2>
