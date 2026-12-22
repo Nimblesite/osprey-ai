@@ -6,13 +6,33 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export DEBIAN_FRONTEND=noninteractive
 
-as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo --preserve-env=DEBIAN_FRONTEND "$@"; fi; }
+as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo --preserve-env=DEBIAN_FRONTEND,HTTPS_PROXY,HTTP_PROXY,https_proxy,http_proxy "$@"; fi; }
 
 fetch() { curl -fsSL --retry 3 --connect-timeout 20 "$@"; }
 
+ENV_PROFILE=/etc/profile.d/osprey-env.sh
+init_shell_env() {
+  local rc hook="[ -f $ENV_PROFILE ] && . $ENV_PROFILE"
+  [ -f "$ENV_PROFILE" ] || printf '#!/usr/bin/env bash\n' | as_root tee "$ENV_PROFILE" >/dev/null
+  as_root chmod 0644 "$ENV_PROFILE"
+  for rc in "$HOME/.bashrc" "$HOME/.profile"; do
+    if [ ! -f "$rc" ]; then
+      printf '%s\n' "$hook" > "$rc"
+    elif ! grep -Fqx "$hook" "$rc"; then
+      { printf '%s\n' "$hook"; cat "$rc"; } > "$rc.tmp" && mv "$rc.tmp" "$rc"
+    fi
+  done
+  grep -Eq '^BASH_ENV=' /etc/environment 2>/dev/null ||
+    printf 'BASH_ENV=%s\n' "$ENV_PROFILE" | as_root tee -a /etc/environment >/dev/null
+}
+
 session_path() {
-  export PATH="$1:$PATH"
-  [ -z "${CLAUDE_ENV_FILE:-}" ] || printf 'export PATH=%q:"%s"\n' "$1" "\$PATH" >> "$CLAUDE_ENV_FILE"
+  local dir=$1 line
+  export PATH="$dir:$PATH"
+  [ -z "${CLAUDE_ENV_FILE:-}" ] || printf 'export PATH=%q:"%s"\n' "$dir" "\$PATH" >> "$CLAUDE_ENV_FILE"
+  init_shell_env
+  line=$(printf 'case ":%s:" in *":%s:"*) ;; *) export PATH=%q:"%s" ;; esac' "\$PATH" "$dir" "$dir" "\$PATH")
+  grep -Fqx "$line" "$ENV_PROFILE" || printf '%s\n' "$line" | as_root tee -a "$ENV_PROFILE" >/dev/null
 }
 
 apt_packages() {
@@ -69,6 +89,9 @@ uv_tool() {
   as_root tar -xzf "$scratch/uv.tar.gz" -C /usr/local/bin --strip-components=1 --no-same-owner
   rm -rf "$scratch"
 }
+
+# A cloud machine's edited configuration files stay as they are: a package that would ask about one stops the setup.
+printf 'force-confdef\nforce-confold\n' | as_root tee /etc/dpkg/dpkg.cfg.d/keep-configuration >/dev/null
 
 apt_packages clang llvm libssl-dev libsqlite3-dev pkg-config git-lfs zstd
 node_24
