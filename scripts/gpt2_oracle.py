@@ -123,7 +123,7 @@ def check_binary(binary, wanted, memory, backend, device):
 def check_device(result, backend, device):
     labels = [line.removeprefix("@device:") for line in result.stdout.splitlines() if line.startswith("@device:")]
     if len(labels) != 1:
-        raise AssertionError(f"missing or duplicated backend identity: {labels}")
+        raise AssertionError(f"missing or duplicated backend identity: {labels} (exit {result.returncode}: {result.stderr[-1500:]})")
     if backend == "lists" or device == "host":
         expected_label = "lists" if backend == "lists" else "host"
         if labels[0] != expected_label:
