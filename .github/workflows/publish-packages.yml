@@ -93,11 +93,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Nimblesite/osprey-packages/.github/actions/release@e5b7328108063035e5d7caa8ea55fb4e964f48e1 # v0.12.8
+      - uses: Nimblesite/osprey-packages/.github/actions/release@f54c0e5932130156f9815df902d507046f7f5cf7 # v0.15.0
         with:
           project: src/osprey/packages/${{ matrix.package }}
           breaking: ${{ inputs.breaking }}
-          osprey-pkg-version: v0.12.8
+          osprey-pkg-version: v0.15.0
 
   # A green publish means the registry accepted an intent. The run fails unless every package is live in the public
   # catalog: scanned, approved and served.

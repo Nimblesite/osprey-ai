@@ -32,7 +32,6 @@ Each item closes with a named test or a dated receipt in `target/local-coding-mo
 
 - [ ] A required CI lane that runs the tiny checkpoint with `OSPREY_GPU=metal` and fails if no dispatch completes. It needs a self-hosted or paid macOS GPU runner, an owner's spend decision; the local lane is `make _qwen-metal`.
 - [ ] The Qwen suite back on macOS CI once [osprey#665](https://github.com/Nimblesite/osprey/issues/665) ships: the compiler builds the 3.4 MB oracle tables inline in one 395k-line `main`, which every Xcode 26 clang takes over 4 minutes to optimise (Xcode 27's: 18 s), so `ci.yml` passes `--skip qwen` on macOS. Check: drop the flag and macOS runs `qwen/qwen` under GC and ARC within the suite timeout.
-- [ ] GPT-2's OpenCL check back on macOS CI once [osprey#666](https://github.com/Nimblesite/osprey/issues/666) ships: the runner's virtual GPU has no OpenCL device and the run exits 0 printing nothing, so `ci.yml` passes `--devices metal`. Check: an OpenCL run with no device fails loudly, and CI asserts that failure.
 - [ ] The remaining permutation of the tiny-checkpoint checks in `model/src/*.py` ([LLM-MODEL-DELTANET], [LLM-MODEL-ATTENTION], [LLM-MODEL-ROPE], [LLM-MODEL-CACHE]) is `float16` KV, measured by the 64K drift item above.
 
 ## Platform kernels `[LLM-KERNELS-STATIC]`

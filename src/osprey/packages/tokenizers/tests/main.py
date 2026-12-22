@@ -535,11 +535,12 @@ def qwen_cases():
 
 
 def qwen_long_case(tok):
-    """[LLM-TOKENIZER] A prompt the size of a source file: 2,000 copies of one row,
-    66,000 bytes, encode to that row's ids 2,000 times over and decode back to the
-    text. A per-character recursion overflowed the stack here (an 8K-token prompt
-    crashed the Qwen runner), so the length is the regression."""
-    copies = 2000
+    """[LLM-TOKENIZER] A long prompt: 8,000 copies of one row, 264,000 bytes, encode to
+    that row's ids 8,000 times over and decode back to the text. The length is the
+    regression: a per-character recursion overflowed the stack on an 8K-token prompt,
+    and a run scan that read the whole rest of the text for every token takes longer
+    here than the suite's timeout."""
+    copies = 8000
     row = ats(Expected.QWEN_INPUTS, 3)
     text = join(toList(map(range(copies), lambda _: row)), "")
     want = fold(range(copies), [], lambda acc, _: listConcat(acc, atl(Expected.QWEN_IDS, 3)))

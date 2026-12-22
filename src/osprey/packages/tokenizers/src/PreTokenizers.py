@@ -577,9 +577,25 @@ class Run:
     done: bool
 
 
+FIRST_WINDOW = 16
+"""How many characters a run reads before its window doubles: longer than most words."""
+
+
 def count_while(n, i, kind):
     """The length of the maximal run from i of characters in `kind`."""
-    return fold(range(i, len(n.chars)), Run(count=0, done=False), lambda acc, k: count_step(n, acc, k, kind)).count
+    return count_windows(n, i, kind, FIRST_WINDOW)
+
+
+def count_windows(n, i, kind, size):
+    """The run from i, read in windows that double while it goes on: a `fold`
+    cannot stop early, so one over the whole rest of the text made every token
+    cost the length of the text. Doubling keeps the recursion logarithmic."""
+    stop = i + size if i + size < len(n.chars) else len(n.chars)
+    run = fold(range(i, stop), Run(count=0, done=False), lambda acc, k: count_step(n, acc, k, kind))
+    if run.done or stop == len(n.chars):
+        return run.count
+    else:
+        return run.count + count_windows(n, stop, kind, size * 2)
 
 
 def count_step(n, acc, k, kind):
