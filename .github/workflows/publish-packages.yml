@@ -54,12 +54,18 @@ jobs:
         run: |
           set -euo pipefail
           requested=${REQUESTED:-$(python3 -c 'import sys; sys.path.insert(0, "scripts"); import suites; print(" ".join(suites.packages()))')}
-          names=()
+          tmp=$(mktemp -d)
           for name in $requested; do
             case "$name" in *[!a-z0-9_]*|'') echo "::error::'$name' is not a package directory"; exit 1;; esac
             case "$name" in testing|jinja2) echo "::error::$name belongs to osprey"; exit 1;; esac
             [ -f "src/osprey/packages/$name/osprey.toml" ] || { echo "::error::src/osprey/packages/$name has no osprey.toml"; exit 1; }
-            verdict=$(node scripts/ci/package-source.mjs "$name")
+          done
+          # The catalog takes up to a minute to serve one source, so eight are compared at once. xargs fails if any does.
+          # shellcheck disable=SC2016
+          tr ' ' '\n' <<< "$requested" | xargs -P8 -I{} bash -c 'node scripts/ci/package-source.mjs "$1" > "$2/$1"' _ {} "$tmp"
+          names=()
+          for name in $requested; do
+            verdict=$(cat "$tmp/$name")
             echo "::notice::$name: $verdict"
             case "$verdict" in live\ *) ;; *) names+=("\"$name\"") ;; esac
           done
