@@ -1885,4 +1885,18 @@ ok qwen.contraction.re
 ok qwen.contraction.ve
 ok qwen.contraction.ll
 ok qwen.json.external.tables
-1887 passed, 0 failed
+ok qwen.scan.1.count
+ok qwen.scan.1.read
+ok qwen.scan.15.count
+ok qwen.scan.15.read
+ok qwen.scan.16.count
+ok qwen.scan.16.read
+ok qwen.scan.17.count
+ok qwen.scan.17.read
+ok qwen.scan.48.count
+ok qwen.scan.48.read
+ok qwen.scan.49.count
+ok qwen.scan.49.read
+ok qwen.scan.1000.count
+ok qwen.scan.1000.read
+1901 passed, 0 failed

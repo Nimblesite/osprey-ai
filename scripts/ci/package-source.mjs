@@ -2,7 +2,8 @@
 // [PACKAGE-PUBLISH-ON-CHANGE] The registry refuses a release whose source it already
 // serves (`release.unchanged`), so the public catalog, not our own run history, says
 // what needs publishing: a run that failed for one package says nothing about the rest.
-//   node scripts/ci/package-source.mjs <dir>   prints `live <release>` or `changed <why>`
+//   node scripts/ci/package-source.mjs <dir>          prints `live <release>` or `changed <why>`
+//   node scripts/ci/package-source.mjs --batch <dirs> prints `<dir>\t<verdict>` per dir, up to 8 at once
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,7 @@ const API = process.env.OSPREY_REGISTRY_API ?? 'https://packages-api.ospreylang.
 const TIMEOUT_MS = 30_000;
 const RETRY_ATTEMPTS = 3;
 const RETRY_DELAY_MS = Number(process.env.OSPREY_REGISTRY_RETRY_MS ?? 2000);
+const PARALLEL = Math.max(1, Number(process.env.OSPREY_REGISTRY_PARALLEL ?? 8));
 // Root files the registry always includes [PACKAGE-LICENSE-DISTRIBUTION].
 const ALWAYS = /^(licen[cs]e|copying|notices?|authors|third_party_notices|readme)(\.(txt|md))?$/i;
 
@@ -73,4 +75,24 @@ async function verdict(dir) {
   return why ? `changed ${why}` : `live e${newest.epoch}.r${newest.ordinal}`;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(await verdict(process.argv[2]));
+/** Compare `dirs` with at most `limit` in flight; keep input order and fail if any does. */
+export async function verdicts(dirs, limit = PARALLEL, check = verdict) {
+  const results = new Array(dirs.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < dirs.length) {
+      const index = next++;
+      results[index] = [dirs[index], await check(dirs[index])];
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, dirs.length) }, worker));
+  return results;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === '--batch') {
+    for (const [dir, result] of await verdicts(process.argv.slice(3))) console.log(`${dir}\t${result}`);
+  } else {
+    console.log(await verdict(process.argv[2]));
+  }
+}
