@@ -48,10 +48,10 @@ gpt2: _weights
 	@case "$(FLAVOR)" in default|python) ;; *) echo "gpt2 FLAVOR must be default or python" >&2; exit 1 ;; esac
 	@printf '%s\n%s\n%s\n' "$(PROMPT)" "$(TOKENS)" "$(BACKEND)" | OSPREY_GPU=$(GPU) $(COMPILER) $(GPT2)/$(if $(filter python,$(FLAVOR)),python/)generate --run --memory=arc
 
-## gpt2-train: One GPT-2 training step on PROMPT: loss, gradients, SGD, loss again. Default flavor only.
+## gpt2-train: One GPT-2 training step on PROMPT: loss, gradients, SGD, loss again. FLAVOR=default|python BACKEND=gpu|lists
 gpt2-train: _weights
-	@test "$(FLAVOR)" = default || { echo "gpt2-train FLAVOR must be default" >&2; exit 1; }
-	@printf '%s\n%s\n' "$(PROMPT)" "$(BACKEND)" | OSPREY_GPU=$(GPU) $(COMPILER) $(GPT2)/train --run --memory=arc
+	@case "$(FLAVOR)" in default|python) ;; *) echo "gpt2-train FLAVOR must be default or python" >&2; exit 1 ;; esac
+	@printf '%s\n%s\n' "$(PROMPT)" "$(BACKEND)" | OSPREY_GPU=$(GPU) $(COMPILER) $(GPT2)/$(if $(filter python,$(FLAVOR)),python/)train --run --memory=arc
 
 ## qwen-pull: Download the Qwen3.8-27B GGUF (about 18 GB) into ~/.cache/osprey-llm/gguf, resumable and checksummed. QWEN_QUANT=UD-Q4_K_XL|UD-Q5_K_M|UD-IQ3_XXS
 qwen-pull:

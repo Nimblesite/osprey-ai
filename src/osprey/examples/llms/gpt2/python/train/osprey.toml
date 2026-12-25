@@ -1,0 +1,6 @@
+[project]
+name = "python-train"
+source_roots = [".."]
+python_sources = ["../backends.py", "../cpu.py", "../gpu.py", "../tokenizer.py", "../model.py", "../train.py"]
+default_namespace = "train"
+entry = "train.py"
