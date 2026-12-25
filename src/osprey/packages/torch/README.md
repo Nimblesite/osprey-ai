@@ -9,12 +9,10 @@ Autograd uses an explicit immutable tape: operations return the grown tape and a
 The [Python-flavor ports contract](../../../../docs/specs/python-ports.md) defines [PORT-SUITE] and [PORT-TEST-ORACLE]. The [CPython oracle](oracle/torch.cpython) computes the reference values in `tests/expected.py`. `src/` is Osprey source, not CPython; run it with the Osprey compiler.
 
 ```sh
-target/release/osprey src/osprey/packages/torch/tests --run
-target/release/osprey src/osprey/packages/torch/tests --run --memory=gc
-OSPREY_ARC_DEBUG=1 target/release/osprey src/osprey/packages/torch/tests --run --memory=arc
+make test ONLY="torch"
 ```
 
-The Rust integration harness discovers `tests/osprey.toml`, compares stdout with `tests/expected_output.txt` under all three memory backends, and requires ARC to exit without live objects. On 2026-10-25, all 354 checks passed under Default, GC and ARC with byte-identical output and zero live ARC objects. The committed golden was captured from that execution; compiler diagnostics, assertion failures and missing golden files remain failures.
+It runs the suite under GC and ARC on the released compiler, compares each transcript with `tests/expected_output.txt` byte for byte, requires ARC to exit without live objects and holds line coverage to its floor. A compiler warning, a failed assertion or a missing golden file fails it.
 
 ## Origin, license and thanks
 

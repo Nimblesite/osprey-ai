@@ -46,6 +46,5 @@ because faiss normalizes with a float32 reciprocal square root.
 
 ## Status
 
-The suite (`tests/main.py`, 482 oracle assertions) passes on the default and GC backends. Under ARC
-it exits with live objects because of a compiler bug in closures that capture records (tracked by
-the ARC work in the port programme); the package is not published until that run is leak-free.
+The suite (`tests/main.py`, 482 oracle assertions) passes under GC and ARC,
+and the ARC run exits without live objects. `make test ONLY="faiss"` runs it.

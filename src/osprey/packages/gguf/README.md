@@ -7,12 +7,10 @@ The public interface uses Osprey values and explicit byte buffers rather than a 
 The [Python-flavor ports contract](../../../../docs/specs/python-ports.md) defines [PORT-SUITE] and [PORT-TEST-ORACLE]. The [CPython oracle](oracle/gguf.cpython) writes the fixtures with the real `GGUFWriter` and computes every reference value with the real `GGUFReader`, into `tests/expected.py`. It compiles ggml's own `ggml-quants.c` at a pinned llama.cpp commit for the block decoders' values. `src/` is Osprey source, not CPython; run it with the Osprey compiler.
 
 ```sh
-target/release/osprey src/osprey/packages/gguf/tests --run
-target/release/osprey src/osprey/packages/gguf/tests --run --memory=gc
-OSPREY_ARC_DEBUG=1 target/release/osprey src/osprey/packages/gguf/tests --run --memory=arc
+make test ONLY="gguf"
 ```
 
-The Rust integration harness discovers `tests/osprey.toml`, compares stdout with `tests/expected_output.txt` under all three memory backends, and requires ARC to exit without live objects. Presence of a suite does not establish that it passes; compiler diagnostics, assertion failures and missing golden files remain failures.
+It runs the suite under GC and ARC on the released compiler, compares each transcript with `tests/expected_output.txt` byte for byte, requires ARC to exit without live objects and holds line coverage to its floor. A compiler warning, a failed assertion or a missing golden file fails it.
 
 ## Origin, license and thanks
 
@@ -81,6 +79,6 @@ The Rust integration harness discovers `tests/osprey.toml`, compares stdout with
 
 ## Tests
 
-The suite reports 758 assertions against `GGUFWriter` fixtures read back by the real `GGUFReader`: every metadata kind in both byte orders, arrays of every element kind, an empty array and an empty string, a 0-dimensional tensor, five quantized tensor types, tokenizer metadata, GGUF v2 and v3, a custom alignment, and sixteen rejected inputs (bad magic, unsupported versions, a duplicate key, a duplicate tensor, three bad alignments, an unknown value type, an unknown tensor type, a misaligned quantized row, three truncations, a short file and an empty one).
+The suite reports 760 assertions against `GGUFWriter` fixtures read back by the real `GGUFReader`: every metadata kind in both byte orders, arrays of every element kind, an empty array and an empty string, a 0-dimensional tensor, five quantized tensor types, tokenizer metadata, GGUF v2 and v3, a custom alignment, and sixteen rejected inputs (bad magic, unsupported versions, a duplicate key, a duplicate tensor, three bad alignments, an unknown value type, an unknown tensor type, a misaligned quantized row, three truncations, a short file and an empty one).
 
 Fifty-eight of them cover the block decoders, against values ggml's compiled `dequantize_row_*` wrote: 64 blocks per type, built from a seed, from every byte fill, and from every binary16 scale edge alone and crossed with the other scale at both extremes. Each type's whole fixture and its first block on its own are compared exactly, with no tolerance, so a rounding difference in the last bit fails. Every type is also offered one byte short and one byte over, both `Error`, and no bytes at all, which is no blocks and so no values; three names outside the list are refused.

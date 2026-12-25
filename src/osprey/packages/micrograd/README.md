@@ -45,7 +45,7 @@ micrograd's `Value` is a mutable graph of `grad` fields and `_backward` closures
 | `parameters(m)` | `MLP.parameters()` | Weights then bias, per neuron, per layer — ids 0..`param_count`-1 on a fresh graph |
 | `sgd_step(params, grads, ids, lr)` | `p.data += -lr * p.grad` | Returns the new parameter list instead of mutating |
 
-The oracle in `src/osprey/packages/micrograd/oracle/micrograd.cpython` installs real micrograd into the CPython venv, seeds `random.seed(1337)`, and writes `tests/expected.py` from real micrograd + torch. The suite has 1,670 assertions: micrograd's own `test_engine.py` cases (`sanity_check`, `more_ops`), 147 scalar-graph permutations, two MLP shapes, every parameter gradient across 20 README-demo SGD steps, a 12-step tanh network, and six repeated-backward scenarios. The original 548 assertions remain; the added 1,122 use independently generated reference values. Both GC and ARC match the complete golden, and ARC exits with zero live objects.
+The oracle in `src/osprey/packages/micrograd/oracle/micrograd.cpython` installs real micrograd into the CPython venv, seeds `random.seed(1337)`, and writes `tests/expected.py` from real micrograd + torch. The suite has 1,671 assertions: micrograd's own `test_engine.py` cases (`sanity_check`, `more_ops`), 147 scalar-graph permutations, two MLP shapes, every parameter gradient across 20 README-demo SGD steps, a 12-step tanh network, and six repeated-backward scenarios. The original 548 assertions remain; the added 1,122 use independently generated reference values. Both GC and ARC match the complete golden, and ARC exits with zero live objects.
 
 ## Divergences
 

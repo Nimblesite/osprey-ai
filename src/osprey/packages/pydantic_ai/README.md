@@ -46,15 +46,13 @@ An Osprey Python-flavor port of the [pydantic-ai](https://github.com/pydantic/py
 The [Python-flavor ports contract](../../../../docs/specs/python-ports.md) defines [PORT-SUITE] and [PORT-TEST-ORACLE]. `tests/main.py` compares the port with values the real pydantic-ai computed over an httpx mock transport in `src/osprey/packages/pydantic_ai/oracle/pydantic_ai.cpython`: request bodies, parsed replies, the wire form, `TestModel` runs, a scripted multi-step tool-calling run and the error texts. `src/` is Osprey source, not CPython; run it with the Osprey compiler.
 
 ```sh
-target/release/osprey src/osprey/packages/pydantic_ai/tests --run
-target/release/osprey src/osprey/packages/pydantic_ai/tests --run --memory=gc
-OSPREY_ARC_DEBUG=1 target/release/osprey src/osprey/packages/pydantic_ai/tests --run --memory=arc
+make test ONLY="pydantic_ai"
 ```
 
 `live/` is the real thing: an agent with two tools against DeepSeek over HTTPS, its answer judged by a second model call. It reads `DEEPSEEKKEY` from `.env` in the working directory, spends tokens and is not part of the offline matrix:
 
 ```sh
-target/release/osprey src/osprey/packages/pydantic_ai/live --run
+"$(scripts/osprey-compiler.sh)" src/osprey/packages/pydantic_ai/live --run
 ```
 
-The Rust integration harness discovers `tests/osprey.toml`, compares stdout with `tests/expected_output.txt` under all three memory backends, and requires ARC to exit without live objects. Presence of a suite does not establish that it passes; compiler diagnostics, assertion failures and missing golden files remain failures.
+It runs the suite under GC and ARC on the released compiler, compares each transcript with `tests/expected_output.txt` byte for byte, requires ARC to exit without live objects and holds line coverage to its floor. A compiler warning, a failed assertion or a missing golden file fails it.

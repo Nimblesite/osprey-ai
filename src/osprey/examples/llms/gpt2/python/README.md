@@ -39,8 +39,8 @@ The sampler prints the device, prompt token IDs, generated count and decoded tex
 Compile the fixture once. It prints each tensor’s name and elements for matrix multiplication, normalization, attention and a transformer block. Run the last command on a Metal-capable Mac.
 
 ```sh
-cargo build --manifest-path src/toolchain/Cargo.toml -p osprey-cli --bin osprey
-target/debug/osprey src/osprey/examples/llms/gpt2/python/check --compile --memory=arc -o target/gpt2-check
+osprey=$(scripts/osprey-compiler.sh)
+"$osprey" src/osprey/examples/llms/gpt2/python/check --compile --memory=arc -o target/gpt2-check
 printf 'lists\n' | target/gpt2-check
 printf 'gpu\n' | OSPREY_GPU=host target/gpt2-check
 printf 'gpu\n' | OSPREY_GPU=metal OSPREY_GPU_TRACE=1 target/gpt2-check
@@ -48,10 +48,10 @@ printf 'gpu\n' | OSPREY_GPU=metal OSPREY_GPU_TRACE=1 target/gpt2-check
 
 On 2026-11-23 the three runs printed the same 48,687 binary32 values across 24 tensors. The Apple M4 Max completed 84 Metal dispatches. ARC reported zero live objects after each run. These figures cover the checkpoint-free fixture. [Fixture source](check/check.py)
 
-With the real checkpoint installed, run this test from the repository root to compare the Default and Python generators byte for byte. On macOS both produced identical output for 20 tokens from the France prompt on host, Metal and OpenCL, and for one token from the Melbourne prompt on lists.
+This target downloads the real checkpoint once, then compares the Default and Python generators byte for byte. CI runs it on Linux and macOS. On macOS both produced identical output for 20 tokens from the France prompt on host, Metal and OpenCL, and for one token from the Melbourne prompt on lists.
 
 ```sh
-cargo test --manifest-path src/toolchain/Cargo.toml -p osprey-cli --test cross_flavor_equiv python_gpt2_generator_output_is_byte_identical_to_the_default_generator -- --ignored
+make _gpt2-parity
 ```
 
 ## Port notes
@@ -101,8 +101,9 @@ cp -R "$src" "$work/trace"
 awk '{print} /^    print\(f"generated / {print "    print(f\"@ids:{Tokenizer.ids_text(out)}\")"}' \
   "$src/generate/generate.py" > "$work/trace/generate/generate.py"
 shasum -a 256 src/osprey/examples/llms/gpt2/weights/model.safetensors
-target/debug/osprey "$src/generate" --compile --memory=arc -o "$work/generate"
-target/debug/osprey "$work/trace/generate" --compile --memory=arc -o "$work/ids"
+osprey=$(scripts/osprey-compiler.sh)
+"$osprey" "$src/generate" --compile --memory=arc -o "$work/generate"
+"$osprey" "$work/trace/generate" --compile --memory=arc -o "$work/ids"
 for app in "$work/generate" "$work/ids"; do
   for device in host metal opencl; do
     for count in 0 1 20 50; do

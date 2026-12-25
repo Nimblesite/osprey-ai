@@ -29,7 +29,7 @@ import openai
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent
 ROOT = PROJECT.parents[5]
-COMPILER = Path(os.environ.get("OSPREY_COMPILER", ROOT / "target/debug/osprey"))
+COMPILER = Path(os.environ["OSPREY_COMPILER"])
 MODEL = "qwen3.8:27b"
 CONTEXT = 65536
 PORTS = {"gc": 11535, "arc": 11536, "real": 11537, "pydantic": 11538, "ui": 11435}
