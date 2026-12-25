@@ -9,18 +9,29 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { difference, packageKey } from './package-source.mjs';
+import { difference, packageKey, verdicts } from './package-source.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./package-source.mjs', import.meta.url));
 const EINOPS = fileURLToPath(new URL('../../src/osprey/packages/einops/', import.meta.url));
 const PUBLISHED = execFileSync('git', ['ls-files', '-z', 'src', 'osprey.toml', 'LICENSE', 'NOTICE.md', 'README.md'], { cwd: EINOPS, encoding: 'utf8' })
   .split('\0').filter(Boolean).map((path) => ({ path, text: fs.readFileSync(`${EINOPS}${path}`, 'utf8') }));
 
+async function withRegistry(handler, run) {
+  const server = http.createServer(handler);
+  await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+  const env = { ...process.env, OSPREY_REGISTRY_API: `http://127.0.0.1:${server.address().port}`, OSPREY_REGISTRY_RETRY_MS: '10' };
+  try {
+    return await run(env);
+  } finally {
+    server.close();
+  }
+}
+
 /** The verdict on `einops` against a registry serving `releases`, newest source `files`. */
 async function verdict({ releases = [{ epoch: 1, ordinal: 2, digest: 'old' }, { epoch: 1, ordinal: 10, digest: 'new' }], files = PUBLISHED, status = 200, failFirst = 0 } = {}) {
   const asked = [];
   let transientLeft = failFirst;
-  const server = http.createServer((request, reply) => {
+  return withRegistry((request, reply) => {
     asked.push(request.url);
     if (transientLeft > 0) {
       transientLeft -= 1;
@@ -29,17 +40,14 @@ async function verdict({ releases = [{ epoch: 1, ordinal: 2, digest: 'old' }, { 
     }
     const body = { '/packages/@osprey/einops': { releases }, '/releases/new/source': { files } }[request.url];
     reply.writeHead(body ? status : 404).end(JSON.stringify(body ?? {}));
+  }, async (env) => {
+    try {
+      const { stdout } = await promisify(execFile)(process.execPath, [SCRIPT, 'einops'], { env });
+      return { out: stdout.trim(), asked };
+    } catch (error) {
+      return { out: error.stdout.trim(), failed: error.stderr, asked };
+    }
   });
-  await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
-  const env = { ...process.env, OSPREY_REGISTRY_API: `http://127.0.0.1:${server.address().port}`, OSPREY_REGISTRY_RETRY_MS: '10' };
-  try {
-    const { stdout } = await promisify(execFile)(process.execPath, [SCRIPT, 'einops'], { env });
-    return { out: stdout.trim(), asked };
-  } catch (error) {
-    return { out: error.stdout.trim(), failed: error.stderr, asked };
-  } finally {
-    server.close();
-  }
 }
 
 test('a package whose newest live release is this source is live, whatever run published it', async () => {
@@ -83,4 +91,36 @@ test('tests and tools the registry never receives do not count; new sources and 
 test('the key is the [package] name, not the [project] one', () => {
   assert.equal(packageKey('[project]\nname = "einops"\n\n[package]\nlicense = "MIT"\nname = "@osprey/einops"\n'), '@osprey/einops');
   assert.equal(packageKey('[project]\nname = "einops"\n'), undefined);
+});
+
+test('batch mode bounds concurrency, preserves input order and fails if any package fails', async () => {
+  let active = 0;
+  let peak = 0;
+  const order = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const rows = await verdicts(order, 3, async (name) => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise((resolve) => setTimeout(resolve, (order.length - order.indexOf(name)) * 5));
+    active -= 1;
+    return `ok ${name}`;
+  });
+  assert.equal(peak, 3);
+  assert.deepEqual(rows, order.map((name) => [name, `ok ${name}`]));
+
+  await withRegistry((request, reply) => {
+    const body = {
+      '/packages/@osprey/einops': { releases: [{ epoch: 1, ordinal: 10, digest: 'new' }] },
+      '/releases/new/source': { files: PUBLISHED },
+      '/packages/@osprey/micrograd': { releases: [] },
+    }[request.url];
+    if (request.url === '/packages/@osprey/scipy') return reply.writeHead(500).end('boom');
+    reply.writeHead(body ? 200 : 404).end(JSON.stringify(body ?? {}));
+  }, async (env) => {
+    const { stdout } = await promisify(execFile)(process.execPath, [SCRIPT, '--batch', 'micrograd', 'einops'], { env });
+    assert.equal(stdout.trim(), 'micrograd\tchanged no release is live\neinops\tlive e1.r10');
+    await assert.rejects(
+      promisify(execFile)(process.execPath, [SCRIPT, '--batch', 'einops', 'scipy'], { env }),
+      (error) => error.stdout === '' && /answered 500/.test(error.stderr),
+    );
+  });
 });
