@@ -537,15 +537,40 @@ def provider_path_response(method, path, _headers, body):
     return HttpResponse(status=200, headers="Content-Type: text/plain", contentType="text/plain", streamFd=0, isComplete=True, partialBody=f"{method} {path} {body}")
 
 
-def provider_paths_case():
-    server = unwrap_or(httpCreateServer(18249, "127.0.0.1"), -1)
-    listening = unwrap_or(httpListen(server, provider_path_response), -1)
-    origin = "http://127.0.0.1:18249"
+class BoundServer:
+    """A listening loopback test server and the port it bound."""
+    handle: int
+    port: int
+    listening: int
+
+
+def bind_provider_server(port, remaining):
+    """Bind the first free loopback port in `port..port+remaining`, so concurrent GC and ARC suites never collide."""
+    server = unwrap_or(httpCreateServer(port, "127.0.0.1"), -1)
+    listening = unwrap_or(httpListen(server, provider_path_response), -1) if server >= 0 else -1
+    if listening == 0:
+        return BoundServer(handle=server, port=port, listening=0)
+    else:
+        _stopped = unwrap_or(httpStopServer(server), -1) if server >= 0 else -1
+        if remaining > 0:
+            return bind_provider_server(port + 1, remaining - 1)
+        else:
+            return BoundServer(handle=-1, port=port, listening=listening)
+
+
+def provider_paths_cases():
+    first = bind_provider_server(18249, 32)
+    second = bind_provider_server(first.port, 32)
+    origin = f"http://127.0.0.1:{first.port}"
     roots = ["", "/", "/v1", "/v1/", "/api/paas/v4/"]
     observed = mapList(roots, lambda root: http_outcome(ProvidersHttp.OllamaProvider(origin + root).post("/chat/completions", "{}", "")))
-    stopped = unwrap_or(httpStopServer(server), -1)
+    stopped_second = unwrap_or(httpStopServer(second.handle), -1) if second.handle >= 0 else -1
+    stopped_first = unwrap_or(httpStopServer(first.handle), -1) if first.handle >= 0 else -1
     expected = ["reply 200 POST /chat/completions {}", "reply 200 POST /chat/completions {}", "reply 200 POST /v1/chat/completions {}", "reply 200 POST /v1/chat/completions {}", "reply 200 POST /api/paas/v4/chat/completions {}"]
-    return same("providers.http_base_paths", listConcat([toString(listening), toString(stopped)], observed), listConcat(["0", "0"], expected))
+    return [
+        same("providers.http_base_paths", listConcat([toString(first.listening), toString(stopped_first)], observed), listConcat(["0", "0"], expected)),
+        Check.truth("providers.http_port_collision_skips_busy_port", second.listening == 0 and stopped_second == 0 and second.port != first.port, f"second bound port {second.port} (first {first.port}, listen={second.listening}, stop={stopped_second})"),
+    ]
 
 
 def usage_limit_case():
@@ -1518,7 +1543,7 @@ def suite():
         listConcat([transport_error_case()], usage_limit_case()),
         cases(27, http_reply_case),
         cases(6, http_close_case),
-        [provider_paths_case()],
+        provider_paths_cases(),
         profile_cases(),
         settings_cases(),
         cases(len(THINKING_TABLE), thinking_body_case),
