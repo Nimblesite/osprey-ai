@@ -56,13 +56,13 @@ jsonschema==4.26.0
     # via -r /tmp/q.in
 jsonschema-specifications==2025.9.1
     # via jsonschema
-logfire-api==6.2.0
+logfire-api==6.3.0
     # via pydantic-graph
 markupsafe==3.0.4
     # via jinja2
 ollama==0.6.5
     # via -r /tmp/q.in
-openai==3.72.0
+openai==3.74.1
     # via
     #   -r /tmp/q.in
     #   pydantic-ai-slim
@@ -75,17 +75,17 @@ pydantic==2.14.4
     #   openai
     #   pydantic-ai-slim
     #   pydantic-graph
-pydantic-ai-slim==2.81.0
+pydantic-ai-slim==2.83.0
     # via -r /tmp/q.in
 pydantic-core==2.50.5
     # via pydantic
-pydantic-graph==2.81.0
+pydantic-graph==2.83.0
     # via pydantic-ai-slim
 referencing==0.37.0
     # via
     #   jsonschema
     #   jsonschema-specifications
-regex==2026.12.10
+regex==2026.12.19
     # via tiktoken
 requests==2.34.2
     # via tiktoken
