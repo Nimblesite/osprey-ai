@@ -77,11 +77,16 @@ def path_after_authority(authority, path):
 def post_with(client, path, body, headers):
     match httpPostResponse(client, path, body, headers):
         case Success(value=handle):
-            status = httpResponseStatus(handle)
+            status = status_of(httpResponseStatus(handle))
             text = httpResponseBody(handle)
             return reply_of(status, text, httpResponseFree(handle))
         case Error(message=message):
             return Error(message=message)
+
+
+def status_of(answer: Result[int, str]):
+    """The status in `answer`, or -1 when the response has none."""
+    return unwrap_or(answer, -1)
 
 
 def reply_of(status, text, freed) -> Result[P.HttpReply, str]:
