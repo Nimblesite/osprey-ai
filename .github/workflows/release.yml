@@ -71,7 +71,8 @@ jobs:
           if [ -n "$pr_head" ]; then
             commit_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$COMMIT" -q .tree.sha)
             pr_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$pr_head" -q .tree.sha)
-            if [ "$commit_tree" = "$pr_tree" ] && [ "$(latest_ci "$pr_head")" = success ]; then
+            pr_ci=$(latest_ci "$pr_head")
+            if [ "$commit_tree" = "$pr_tree" ] && [ "$pr_ci" = success ]; then
               echo "CI passed on squash-merged PR head $pr_head with identical tree $commit_tree"
               exit 0
             fi

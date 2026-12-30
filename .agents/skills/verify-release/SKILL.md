@@ -13,14 +13,16 @@ Issues close only on evidence from the **published** release archive and **publi
 V=$(gh release view --json tagName -q .tagName)
 tmp=$(mktemp -d)
 curl -fsSL "https://github.com/Nimblesite/osprey-ai/archive/refs/tags/$V.tar.gz" | tar -xz -C "$tmp"
+git clone --depth 1 --branch "$V" https://github.com/Nimblesite/osprey-ai.git "$tmp/repo"
+find "$tmp/repo/.git/hooks" -maxdepth 1 -type f ! -name '*.sample' -delete
 ```
 
-**Prove what you're testing:** `git rev-parse "$V^{commit}"` is the reviewed `main` commit, `gh release view "$V"` shows the page and no attached build output ([REPO-NO-ARTIFACTS]). On a mismatch, 🛑 stop and report.
+**Prove what you're testing:** `git fetch --tags && git rev-parse "$V^{commit}"` matches `git -C "$tmp/repo" rev-parse HEAD` and the reviewed `main` commit, the release tarball unpacked cleanly into `$tmp`, and `gh release view "$V"` shows the page and no attached build output ([REPO-NO-ARTIFACTS]). On a mismatch, 🛑 stop and report.
 
-## 2. Test the archive and published packages
+## 2. Test the release and published packages
 
-- In the extracted archive folder: `make setup && make lint && make test` on the released compiler in its `scripts/osprey-version` (on macOS, note `ci.yml` skips `qwen` on macOS runners due to `osprey#665`; confirm Linux CI passed `qwen` and coverage on the tagged commit). Every suite passes under GC and ARC with zero live ARC objects, and coverage meets `scripts/coverage-thresholds.json`.
-- For every `@osprey/<name>` package published in this release: in a fresh empty directory, run `"$(scripts/osprey-pkg.sh)" add @osprey/<name>` and run its README example with `"$(scripts/osprey-compiler.sh)"`. Confirm `https://packages-api.ospreylang.dev/v1/packages/@osprey/<name>` serves the new live release.
+- In `$tmp/repo` (a clean checkout of tag `$V` with Git LFS objects; `make setup` and `make lint` use `git lfs pull` and `git ls-files`, which do not run in the `.git`-less tarball): `make setup && make lint && make test` on the released compiler in its `scripts/osprey-version` (on macOS, note `ci.yml` skips `qwen` on macOS runners due to `osprey#665`; confirm Linux CI passed `qwen` and coverage on the tagged commit). Every suite passes under GC and ARC with zero live ARC objects, and coverage meets `scripts/coverage-thresholds.json`.
+- For every `@osprey/<name>` package published in this release: resolve `pkg_bin=$("$tmp/repo/scripts/osprey-pkg.sh")` and `compiler=$("$tmp/repo/scripts/osprey-compiler.sh")`, then in a fresh empty directory run `"$pkg_bin" add @osprey/<name>` and run its README example with `"$compiler"`. Confirm `https://packages-api.ospreylang.dev/v1/packages/@osprey/<name>` serves the new live release.
 
 ## 3. Collect candidates
 
