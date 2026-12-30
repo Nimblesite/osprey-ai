@@ -36,12 +36,17 @@ def shell_quote(text):
     return "'" + unwrap_or(replace(text, "'", "'\\''"), text) + "'"
 
 
+def exit_of(answer: Result[int, str]):
+    """The exit status in `answer`, or -1 when the process has none."""
+    return unwrap_or(answer, -1)
+
+
 def shell(folder, command):
     """The exit status and combined output of `command` run in `folder`."""
     script = "cd " + shell_quote(folder) + " && ( " + command + " ) > " + OUTPUT + " 2>&1"
     match spawnProcess("/bin/sh -c " + shell_quote(script), ignore_output):
         case Success(value=process):
-            status = awaitProcess(process)
+            status = exit_of(awaitProcess(process))
             cleanupProcess(process)
             return f"exit {status}\n" + unwrap_or(readFile(OUTPUT), "")
         case Error(message=message):
