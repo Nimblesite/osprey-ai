@@ -2,13 +2,10 @@
 
 Every expected wire shape is the client's own parsing: an assertion reads a
 parsed `ollama`/`openai` object or the client's own exception, never a
-hand-written JSON document. The pinned clients live in
-`~/.cache/osprey-llm/oracle-venv`; run the whole suite with
-
-    ~/.cache/osprey-llm/oracle-venv/bin/python -I \
-        src/osprey/examples/llms/qwen/server/tests/clients.cpython
-
-and pass memory backends as arguments (`gc`, `arc`) to narrow the run.
+hand-written JSON document. Run the fixture lanes with `make _qwen-clients`
+(pass `LANES="gc"` or `LANES="arc"` to narrow), or invoke directly with
+`OSPREY_COMPILER="$(scripts/osprey-compiler.sh)"` and `scripts/qwen-clients.txt`
+via `uvx`, passing lane names as arguments (`gc`, `arc`).
 Implements [LLM-API-OLLAMA], [LLM-API-OPENAI], [LLM-API-QUEUE] and
 [LLM-API-LIMIT] of docs/specs/local-coding-model.md.
 """

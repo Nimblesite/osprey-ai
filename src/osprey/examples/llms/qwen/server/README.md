@@ -172,9 +172,10 @@ packages over real sockets: every assertion reads the client's own parsed
 objects, so a wire shape is only accepted when the client accepts it.
 
 ```sh
-~/.cache/osprey-llm/oracle-venv/bin/python -I \
-    src/osprey/examples/llms/qwen/server/tests/clients.cpython
+make _qwen-clients
 ```
+
+Pass `LANES="gc"` or `LANES="arc"` to narrow the run.
 
 `tests/harness.cpython` compiles the server, waits for its listener, runs every
 registered case and reports one `ok <lane>/<case>` line each;
@@ -191,7 +192,7 @@ rather than passing silently. Pass lane names as arguments to narrow the run.
 
 ## Local coding tests with a Qwen judge
 
-`make qwen-pydantic` runs three protocol and three coding or judgement cases against a freshly launched **Osprey Qwen server with the real GGUF**. These tests are not registered in CI or the default client lanes. They reserve the local GPU; run them when no other model job is using it. Build the current compiler and runtime first, as for the server targets above.
+`make qwen-pydantic` runs three protocol and three coding or judgement cases against a freshly launched **Osprey Qwen server with the real GGUF**. These tests are not registered in CI or the default client lanes. They reserve the local GPU; run them when no other model job is using it. The target fetches the pinned compiler with `make setup` and downloads the GGUF if absent.
 
 The Python selected by `QWEN_PYTHON` needs the existing `httpx`, `ollama` and `openai` dependencies plus `pydantic-ai-slim[openai]==2.46.0` (install with `"$QWEN_PYTHON" -m pip install 'pydantic-ai-slim[openai]==2.46.0'`). The default is `~/.cache/osprey-llm/oracle-venv/bin/python`.
 
