@@ -40,32 +40,43 @@ jobs:
         if: github.ref_type == 'branch'
         run: |
           set -euo pipefail
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Start the release on main, not on $GITHUB_REF"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$TAG' is not a version such as v1.2.3"; exit 1; }
           tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" -q '.[].ref')
           if grep -qxF "refs/tags/$TAG" <<< "$tags"; then echo "::error::$TAG exists already"; exit 1; fi
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$TAG' is not a version such as v1.2.3"; exit 1; }
-          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Start the release on main, not on $GITHUB_REF"; exit 1; }
       - name: The commit is on main and CI passed
         run: |
           set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$TAG' is not a version such as v1.2.3"; exit 1; }
           cmp=$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...main" -q .status)
           case "$cmp" in
             identical|ahead) ;;
             *) echo "::error::$COMMIT is not on main (compare status: $cmp)"; exit 1 ;;
           esac
-          ci_ok() {
-            [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$1&status=completed" -q '[.workflow_runs[].conclusion] | index("success")')" != null ]
+          latest_ci() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$1&status=completed" \
+              -q '(.workflow_runs | sort_by(.run_number) | last | .conclusion) // ""'
           }
-          if ci_ok "$COMMIT"; then
+          commit_ci=$(latest_ci "$COMMIT")
+          if [ "$commit_ci" = success ]; then
             echo "CI passed directly on $COMMIT"
             exit 0
           fi
+          if [ -n "$commit_ci" ]; then
+            echo "::error::Latest completed CI run on $COMMIT ended $commit_ci"
+            exit 1
+          fi
           pr_head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls" \
             -q ".[] | select(.merged_at != null and .merge_commit_sha == \"$COMMIT\" and .base.ref == \"main\") | .head.sha" | head -n 1)
-          if [ -n "$pr_head" ] && ci_ok "$pr_head"; then
-            echo "CI passed on squash-merged PR head $pr_head for $COMMIT"
-            exit 0
+          if [ -n "$pr_head" ]; then
+            commit_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$COMMIT" -q .tree.sha)
+            pr_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$pr_head" -q .tree.sha)
+            if [ "$commit_tree" = "$pr_tree" ] && [ "$(latest_ci "$pr_head")" = success ]; then
+              echo "CI passed on squash-merged PR head $pr_head with identical tree $commit_tree"
+              exit 0
+            fi
           fi
-          echo "::error::CI has not passed on $COMMIT or its merged PR head"
+          echo "::error::CI has not passed on $COMMIT or a tree-identical merged PR head"
           exit 1
       - name: Tag it
         if: github.ref_type == 'branch'
