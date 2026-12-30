@@ -12,7 +12,7 @@ The [Python-flavor ports contract](../../../../docs/specs/python-ports.md) defin
 make test ONLY="torch"
 ```
 
-It runs the suite under GC and ARC on the released compiler, compares each transcript with `tests/expected_output.txt` byte for byte, requires ARC to exit without live objects and holds line coverage to its floor. A compiler warning, a failed assertion or a missing golden file fails it.
+It runs the suite under GC and ARC on the released compiler, compares each transcript with `tests/expected_output.txt` byte for byte, requires ARC to exit without live objects and records line coverage (`make test` holds it to `scripts/coverage-thresholds.json`). A compiler warning, a failed assertion or a missing golden file fails it.
 
 ## Origin, license and thanks
 

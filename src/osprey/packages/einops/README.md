@@ -10,7 +10,7 @@ The [Python-flavor ports contract](../../../../docs/specs/python-ports.md) defin
 make test ONLY="einops"
 ```
 
-It runs the suite under GC and ARC on the released compiler, compares each transcript with `tests/expected_output.txt` byte for byte, requires ARC to exit without live objects and holds line coverage to its floor. A compiler warning, a failed assertion or a missing golden file fails it.
+It runs the suite under GC and ARC on the released compiler, compares each transcript with `tests/expected_output.txt` byte for byte, requires ARC to exit without live objects and records line coverage (`make test` holds it to `scripts/coverage-thresholds.json`). A compiler warning, a failed assertion or a missing golden file fails it.
 
 The suite checks 260 assertions, including 155 additional upstream-derived parser, recipe and shape reconstruction cases: empty/unit groups, ellipsis placement, axis permutations, every reduction operation, repeat sizes, zero shapes and invalid inputs. GC and ARC match the golden exactly; own-source line coverage is held to the floor in `scripts/coverage-thresholds.json`. Reference values and rejection messages come from einops 0.8.2, not the port.
 

@@ -10,7 +10,7 @@ The [Python-flavor ports contract](../../../../docs/specs/python-ports.md) defin
 make test ONLY="scipy"
 ```
 
-It runs the suite under GC and ARC on the released compiler, compares each transcript with `tests/expected_output.txt` byte for byte, requires ARC to exit without live objects and holds line coverage to its floor. A compiler warning, a failed assertion or a missing golden file fails it.
+It runs the suite under GC and ARC on the released compiler, compares each transcript with `tests/expected_output.txt` byte for byte, requires ARC to exit without live objects and records line coverage (`make test` holds it to `scripts/coverage-thresholds.json`). A compiler warning, a failed assertion or a missing golden file fails it.
 
 The expanded suite has 2,334 upstream-derived assertions, verified under GC and ARC with zero live ARC objects. Exact combinatorics includes exhaustive small `n`/`k` grids and negative/out-of-range inputs; these cases exposed and guard 31 factorial, combination and permutation mismatches. Exact results remain limited to native signed 64-bit integers.
 

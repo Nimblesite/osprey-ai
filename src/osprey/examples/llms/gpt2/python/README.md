@@ -32,7 +32,7 @@ make gpt2 FLAVOR=python GPU=metal PROMPT="The capital of France is" TOKENS=20
 make gpt2 FLAVOR=python BACKEND=lists PROMPT="The capital of France is" TOKENS=1
 ```
 
-The sampler prints the device, prompt token IDs, generated count and decoded text. It runs one forward pass for the prompt and reuses each block’s cached state on subsequent tokens. The training example uses the Default flavor. [Training project](../train) · [Target definitions](https://github.com/Nimblesite/osprey/blob/main/src/toolchain/targets/llms/Makefile)
+The sampler prints the device, prompt token IDs, generated count and decoded text. It runs one forward pass for the prompt and reuses each block’s cached state on subsequent tokens. The training example uses the Default flavor. [Training project](../train) · [Target definitions](../../../../../../Makefile)
 
 ## Check the handlers without model weights
 
@@ -48,7 +48,7 @@ printf 'gpu\n' | OSPREY_GPU=metal OSPREY_GPU_TRACE=1 target/gpt2-check
 
 On 2026-11-23 the three runs printed the same 48,687 binary32 values across 24 tensors. The Apple M4 Max completed 84 Metal dispatches. ARC reported zero live objects after each run. These figures cover the checkpoint-free fixture. [Fixture source](check/check.py)
 
-This target downloads the real checkpoint once, then compares the Default and Python generators byte for byte. CI runs it on Linux and macOS. On macOS both produced identical output for 20 tokens from the France prompt on host, Metal and OpenCL, and for one token from the Melbourne prompt on lists.
+This target downloads the real checkpoint once, then compares the Default and Python generators byte for byte. CI runs it on Linux. On macOS both produced identical output for 20 tokens from the France prompt on host, Metal and OpenCL, and for one token from the Melbourne prompt on lists.
 
 ```sh
 make _gpt2-parity
