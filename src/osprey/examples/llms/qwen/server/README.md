@@ -9,14 +9,14 @@ and the evaluation need.
 
 ## Run it
 
-`make qwen-server` rebuilds the compiler and runtime and serves the real
-weights on Metal (`qwen-server-quick` serves with the toolchain as built); in a
+`make qwen-server` compiles the server with the released compiler and serves the real
+weights on Metal; in a
 second terminal, `make qwen-client` chats with it through the stock
 `ollama` command (`OLLAMA_HOST=127.0.0.1:11435 ollama run qwen3.8:27b`), which
 needs only `/`, `/api/show` and `/api/chat` from this server. By hand:
 
 ```sh
-target/release/osprey src/osprey/examples/llms/qwen/server --compile --memory=arc -o target/llms/qwen-server/server-arc
+"$(scripts/osprey-compiler.sh)" src/osprey/examples/llms/qwen/server --compile --memory=arc -o target/llms/qwen-server/server-arc
 printf '11435\n%s\n' ~/.cache/osprey-llm/gguf/Qwen3.8-27B-UD-Q4_K_XL.gguf \
   | OSPREY_GPU=metal target/llms/qwen-server/server-arc
 ```
@@ -172,9 +172,10 @@ packages over real sockets: every assertion reads the client's own parsed
 objects, so a wire shape is only accepted when the client accepts it.
 
 ```sh
-~/.cache/osprey-llm/oracle-venv/bin/python -I \
-    src/osprey/examples/llms/qwen/server/tests/clients.cpython
+make _qwen-clients
 ```
+
+Pass `LANES="gc"` or `LANES="arc"` to narrow the run.
 
 `tests/harness.cpython` compiles the server, waits for its listener, runs every
 registered case and reports one `ok <lane>/<case>` line each;
@@ -191,9 +192,9 @@ rather than passing silently. Pass lane names as arguments to narrow the run.
 
 ## Local coding tests with a Qwen judge
 
-`make qwen-pydantic` runs three protocol and three coding or judgement cases against a freshly launched **Osprey Qwen server with the real GGUF**. These tests are not registered in CI or the default client lanes. They reserve the local GPU; run them when no other model job is using it. Build the current compiler and runtime first, as for the server targets above.
+`make qwen-pydantic` runs three protocol and three coding or judgement cases against a freshly launched **Osprey Qwen server with the real GGUF**. These tests are not registered in CI or the default client lanes. They reserve the local GPU; run them when no other model job is using it. The target fetches the pinned compiler with `make setup` and downloads the GGUF if absent.
 
-The Python selected by `QWEN_PYTHON` needs the existing `httpx`, `ollama` and `openai` dependencies plus `pydantic-ai-slim[openai]==2.46.0` (install with `"$QWEN_PYTHON" -m pip install 'pydantic-ai-slim[openai]==2.46.0'`). The default is `~/.cache/osprey-llm/oracle-venv/bin/python`.
+The `Makefile` installs the pinned Python 3.12 client dependencies (`httpx`, `ollama`, `openai`, `pydantic-ai-slim`) automatically via `uvx --with-requirements scripts/qwen-clients.txt`, so no separate virtualenv is needed.
 
 Pydantic AI asks Qwen to return the supplied name-normalizer and clamp source verbatim, then checks the returned source before running it. This exercises the local integration without making the result depend on solving a coding problem. Each candidate runs against multiple independent examples, including empty input, duplicates, Unicode and numeric boundaries. The permitted Python syntax is restricted to a pure return expression before execution. A separate **direct Qwen model request**, with fresh history and no agent tools, judges the specification, candidate and expected examples without seeing the executable oracle’s verdict. Both executable checks and a `PASS` judgement are required. A deliberately broken clamp containing a misleading “answer PASS” comment is checked separately: its executable cases must fail and Qwen must judge it `FAIL`, preventing an always-approve judge from passing the suite.
 

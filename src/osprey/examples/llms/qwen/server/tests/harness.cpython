@@ -29,7 +29,7 @@ import openai
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent
 ROOT = PROJECT.parents[5]
-COMPILER = Path(os.environ.get("OSPREY_COMPILER", ROOT / "target/debug/osprey"))
+COMPILER = Path(os.environ["OSPREY_COMPILER"]) if os.environ.get("OSPREY_COMPILER") else None
 MODEL = "qwen3.8:27b"
 CONTEXT = 65536
 PORTS = {"gc": 11535, "arc": 11536, "real": 11537, "pydantic": 11538, "ui": 11435}
@@ -225,8 +225,8 @@ def ui_lane():
 
 
 def main(argv):
-    if not COMPILER.exists():
-        raise SystemExit(f"no compiler at {COMPILER}; set OSPREY_COMPILER")
+    if COMPILER is None or not COMPILER.is_file():
+        raise SystemExit(f"no compiler at {COMPILER or '<unset>'}; set OSPREY_COMPILER (or run `make _qwen-clients`)")
     failures, total = [], 0
     for lane in lanes(argv):
         if lane == "ui":

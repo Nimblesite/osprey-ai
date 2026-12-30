@@ -13,20 +13,21 @@ Every application also uses the testing package's strict arithmetic policy. Arit
 From the repository root, build and run one application:
 
 ```sh
-make build
-target/release/osprey src/osprey/examples/python/ports/classifier --run
-target/release/osprey src/osprey/examples/python/ports/vector-search --run
-target/release/osprey src/osprey/examples/python/ports/text-evaluation --run
+make setup
+osprey=$(scripts/osprey-compiler.sh)
+"$osprey" src/osprey/examples/python/ports/classifier --run
+"$osprey" src/osprey/examples/python/ports/vector-search --run
+"$osprey" src/osprey/examples/python/ports/text-evaluation --run
 ```
 
 The classifier trains 105 parameters for 30 steps, reduces loss from `0.9596` to `0.0014`, scores `1.0` held-out accuracy and verifies its 912-byte checkpoint. Its independent objective check verifies that a margin greater than one has zero hinge loss. Vector search retrieves each query's originating corpus row, rechecks distances with NumPy and verifies normalization and checkpoint data. Text evaluation reports ROUGE, BLEU, chrF and tokenization statistics; its fixed corpus produces BLEU `38.0909` and chrF `48.3087`. Each committed `expected_output.txt` contains the actual complete transcript, including a positive passing test summary.
 
-Check every application against its golden concurrently under GC and ARC memory:
+Check every application against its golden under GC and ARC memory:
 
 ```sh
-python3 scripts/test.py
+make test ONLY="classifier vector-search text-evaluation"
 ```
 
-Expect six `PASS` lines from the application runner. The runner requires zero exit status, exact UTF-8 output bytes, positive passing tests, zero failed/skipped tests and exactly one zero-live-object sentinel under ARC. `--memory gc`, `--memory arc`, `--app classifier` and `--compiler <path>` focus a run. `make test` runs the complete matrix after building the compiler.
+Expect six `PASS` lines. The runner requires zero exit status, exact UTF-8 output bytes, positive passing tests, zero failed or skipped tests and zero live objects under ARC. `make test` runs every suite in the repository.
 
-After an intentional output change, regenerate the GC golden with `python3 scripts/test.py --memory gc --write-expected`, review the diff, then verify GC and ARC against it. Failed tests cannot be recorded as a golden. These examples demonstrate the listed workflows; they do not implement the original apps' complete command-line interfaces, plotting or file-processing features.
+After an intentional output change, run the application under GC, review the difference from `expected_output.txt`, replace the golden with that transcript, then verify GC and ARC against it. A transcript with a failed test is never a golden. These examples demonstrate the listed workflows; they do not implement the original apps' complete command-line interfaces, plotting or file-processing features.
