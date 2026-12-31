@@ -1,5 +1,5 @@
 # The real clients that drive the Qwen server (`make _qwen-clients`), pinned. Local `make qwen-pydantic` uses them too.
-annotated-types==0.8.0
+annotated-types==0.9.0
     # via pydantic
 anyio==4.16.0
     # via
@@ -19,9 +19,9 @@ certifi==2026.11.20
     #   requests
 charset-normalizer==3.5.3
     # via requests
-genai-prices==0.4.0
+genai-prices==0.4.1
     # via pydantic-ai-slim
-griffelib==2.4.1
+griffelib==2.5.0
     # via pydantic-ai-slim
 h11==0.16.0
     # via
@@ -29,13 +29,13 @@ h11==0.16.0
     #   httpcore2
 httpcore==1.0.9
     # via httpx
-httpcore2==2.18.1 ; sys_platform != 'emscripten'
+httpcore2==2.18.2 ; sys_platform != 'emscripten'
     # via httpx2
 httpx==0.29.0
     # via
     #   -r /tmp/q.in
     #   ollama
-httpx2==2.18.1
+httpx2==2.18.2
     # via
     #   genai-prices
     #   openai
@@ -62,7 +62,7 @@ markupsafe==3.0.4
     # via jinja2
 ollama==0.6.5
     # via -r /tmp/q.in
-openai==3.74.1
+openai==3.76.1
     # via
     #   -r /tmp/q.in
     #   pydantic-ai-slim
@@ -75,21 +75,21 @@ pydantic==2.14.4
     #   openai
     #   pydantic-ai-slim
     #   pydantic-graph
-pydantic-ai-slim==2.83.0
+pydantic-ai-slim==2.84.0
     # via -r /tmp/q.in
 pydantic-core==2.50.5
     # via pydantic
-pydantic-graph==2.83.0
+pydantic-graph==2.84.0
     # via pydantic-ai-slim
 referencing==0.37.0
     # via
     #   jsonschema
     #   jsonschema-specifications
-regex==2026.12.19
+regex==2026.12.31
     # via tiktoken
 requests==2.34.2
     # via tiktoken
-rpds-py==2026.9.1
+rpds-py==2026.12.2
     # via
     #   jsonschema
     #   referencing
