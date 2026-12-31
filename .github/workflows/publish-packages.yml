@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Nimblesite/osprey-packages/.github/actions/release@f54c0e5932130156f9815df902d507046f7f5cf7 # v0.15.0
+      - uses: Nimblesite/osprey-packages/.github/actions/release@a92f59099ba8ab29555993de7dd8650f560a399e # v0.16.0
         with:
           project: src/osprey/packages/${{ matrix.package }}
           breaking: ${{ inputs.breaking }}
